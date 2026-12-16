@@ -631,6 +631,515 @@
       "certification": null
     },
     {
+      "name": "replynodes_brand",
+      "capabilities": [
+        "description",
+        "brand_name",
+        "logo_url",
+        "favicon_url",
+        "og_image_url",
+        "brand_colors",
+        "brand_fonts",
+        "linkedin_url",
+        "twitter_url",
+        "facebook_url",
+        "instagram_url",
+        "youtube_url",
+        "tiktok_url",
+        "github_url"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_company",
+      "capabilities": [
+        "description",
+        "industry_tags",
+        "company_size",
+        "country",
+        "hq_region",
+        "funding_total_usd",
+        "funding_stage",
+        "funding_date"
+      ],
+      "confidence": 0.8,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_hiring",
+      "capabilities": [
+        "open_roles",
+        "linkedin_url",
+        "careers_url",
+        "hiring_summary",
+        "new_roles_30d",
+        "hiring_functions",
+        "hiring_locations"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_contacts",
+      "capabilities": [
+        "email",
+        "secondary_emails",
+        "phone",
+        "contact_page_url",
+        "linkedin_url",
+        "twitter_url",
+        "facebook_url",
+        "instagram_url",
+        "youtube_url",
+        "tiktok_url",
+        "github_url"
+      ],
+      "confidence": 0.8,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_linkedin",
+      "capabilities": [
+        "linkedin_url"
+      ],
+      "confidence": 0.75,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_site_map",
+      "capabilities": [
+        "page_count",
+        "contact_page_url",
+        "about_url",
+        "careers_url",
+        "pricing_url",
+        "blog_url",
+        "docs_url"
+      ],
+      "confidence": 0.9,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_crawl",
+      "capabilities": [
+        "website_markdown",
+        "pages_crawled",
+        "email",
+        "secondary_emails",
+        "phone",
+        "linkedin_url",
+        "twitter_url",
+        "facebook_url",
+        "instagram_url",
+        "youtube_url",
+        "tiktok_url",
+        "github_url"
+      ],
+      "confidence": 0.8,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_markdown",
+      "capabilities": [
+        "website_markdown",
+        "description",
+        "website_title"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_news",
+      "capabilities": [
+        "recent_news",
+        "news_count"
+      ],
+      "confidence": 0.6,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_web_search",
+      "capabilities": [
+        "web_results",
+        "web_result_count"
+      ],
+      "confidence": 0.6,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_styleguide",
+      "capabilities": [
+        "brand_styleguide",
+        "brand_colors",
+        "brand_fonts"
+      ],
+      "confidence": 0.8,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_fonts",
+      "capabilities": [
+        "brand_fonts"
+      ],
+      "confidence": 0.8,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_logo",
+      "capabilities": [
+        "logo_url"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_domain",
+      "capabilities": [
+        "website",
+        "domain"
+      ],
+      "confidence": 0.6,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_research",
+      "capabilities": [
+        "description",
+        "company_research",
+        "website_markdown"
+      ],
+      "confidence": 0.75,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_intelligence",
+      "capabilities": [
+        "pricing_info",
+        "product_info",
+        "integrations_info",
+        "intelligence_coverage"
+      ],
+      "confidence": 0.75,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_google_maps",
+      "capabilities": [
+        "phone",
+        "address",
+        "google_rating",
+        "google_maps_url",
+        "place_id",
+        "maps_website"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_app_store",
+      "capabilities": [
+        "ios_app_url",
+        "ios_app_name",
+        "ios_app_rating",
+        "ios_app_id"
+      ],
+      "confidence": 0.7,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_google_play",
+      "capabilities": [
+        "android_app_url",
+        "android_app_name",
+        "android_app_rating",
+        "android_app_id"
+      ],
+      "confidence": 0.7,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_youtube",
+      "capabilities": [
+        "youtube_url",
+        "youtube_channel"
+      ],
+      "confidence": 0.65,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_hackernews",
+      "capabilities": [
+        "hn_mentions",
+        "hn_top_story"
+      ],
+      "confidence": 0.7,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_reddit",
+      "capabilities": [
+        "reddit_mentions",
+        "reddit_top_post"
+      ],
+      "confidence": 0.6,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_instagram",
+      "capabilities": [
+        "instagram_followers",
+        "instagram_bio",
+        "instagram_url"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_tiktok",
+      "capabilities": [
+        "tiktok_followers",
+        "tiktok_bio",
+        "tiktok_url"
+      ],
+      "confidence": 0.85,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
+      "name": "replynodes_shopping",
+      "capabilities": [
+        "shopping_top_product",
+        "shopping_result_count"
+      ],
+      "confidence": 0.6,
+      "required_checks": [
+        "external_read",
+        "failure_recovery",
+        "normalization",
+        "provenance",
+        "quality_sample",
+        "tenant_isolation"
+      ],
+      "maturity": "beta",
+      "certification": null
+    },
+    {
       "name": "debounce",
       "capabilities": [
         "email_verify"

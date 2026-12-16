@@ -62,6 +62,16 @@
         },
         {
           "api_key_masked": "",
+          "capability": "Brand, contacts, LinkedIn, hiring, site map, web search, maps, apps and social data",
+          "configured": false,
+          "docs_url": "https://platform.replynodes.com",
+          "free_tier": "API key required (credits per call)",
+          "icon": "\ud83d\udd0e",
+          "id": "replynodes",
+          "name": "ReplyNodes"
+        },
+        {
+          "api_key_masked": "",
           "capability": "Company Data from Domain",
           "configured": false,
           "docs_url": "https://ipinfo.io/developers",

@@ -9,6 +9,40 @@ Providers fill fields. Most are free and keyless; the paid ones use your own
 API key at the vendor's direct price. Keys go in **Settings → Enrichment** (data providers) or **Settings → AI Providers** (models)
 (encrypted per workspace), or in `.env`.
 
+## ReplyNodes
+
+One `REPLYNODES_API_KEY` ([platform.replynodes.com](https://platform.replynodes.com)) unlocks the
+`replynodes_*` provider family. Each call spends ReplyNodes credits.
+The key is sent only as an `Authorization: Bearer` header to `https://api.replynodes.com`.
+
+| Provider id | Fills | Credits per row |
+|---|---|---|
+| `replynodes_brand` | description, brand_name, logo_url, favicon_url, og_image_url, brand_colors, brand_fonts, social profile URLs | 5 |
+| `replynodes_company` | description, industry_tags, company_size, country, hq_region, funding_total_usd, funding_stage, funding_date | 1 |
+| `replynodes_hiring` | open_roles, linkedin_url, careers_url, hiring_summary, new_roles_30d, hiring_functions, hiring_locations | see your plan |
+| `replynodes_contacts` | email, secondary_emails, phone, contact_page_url, social profile URLs | 3-9 |
+| `replynodes_linkedin` | linkedin_url | 10 |
+| `replynodes_site_map` | page_count, contact_page_url, about_url, careers_url, pricing_url, blog_url, docs_url | 5 |
+| `replynodes_crawl` | website_markdown, pages_crawled, email, secondary_emails, phone, social profile URLs | 15 |
+| `replynodes_markdown` | website_markdown, description, website_title | 3 |
+| `replynodes_news` | recent_news, news_count | 10 |
+| `replynodes_web_search` | web_results, web_result_count | 10 |
+| `replynodes_styleguide` | brand_styleguide, brand_colors, brand_fonts | see your plan |
+| `replynodes_fonts` | brand_fonts | see your plan |
+| `replynodes_logo` | logo_url | see your plan |
+| `replynodes_domain` | website, domain | see your plan |
+| `replynodes_research` | description, company_research, website_markdown | see your plan |
+| `replynodes_intelligence` | pricing_info, product_info, integrations_info, intelligence_coverage | see your plan |
+| `replynodes_google_maps` | phone, address, google_rating, google_maps_url, place_id, maps_website | see your plan |
+| `replynodes_app_store` | ios_app_url, ios_app_name, ios_app_rating, ios_app_id | see your plan |
+| `replynodes_google_play` | android_app_url, android_app_name, android_app_rating, android_app_id | see your plan |
+| `replynodes_youtube` | youtube_url, youtube_channel | see your plan |
+| `replynodes_hackernews` | hn_mentions, hn_top_story | see your plan |
+| `replynodes_reddit` | reddit_mentions, reddit_top_post | see your plan |
+| `replynodes_instagram` | instagram_followers, instagram_bio, instagram_url | see your plan |
+| `replynodes_tiktok` | tiktok_followers, tiktok_bio, tiktok_url | see your plan |
+| `replynodes_shopping` | shopping_top_product, shopping_result_count | see your plan |
+
 ## Paid, bring-your-own-key
 
 | Provider id | Fills | Key | Free tier | List price |

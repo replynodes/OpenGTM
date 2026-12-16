@@ -222,6 +222,14 @@
       "docs": "https://scavio.dev/google-maps-api",
       "icon": "🌍"
     },
+    "replynodes": {
+      "name": "ReplyNodes",
+      "env_key": "REPLYNODES_API_KEY",
+      "capability": "Brand, contacts, LinkedIn, hiring, site map, web search, maps, apps and social data",
+      "free_tier": "API key required (credits per call)",
+      "docs": "https://platform.replynodes.com",
+      "icon": "🔎"
+    },
     "ipinfo": {
       "name": "IPInfo",
       "env_key": "IPINFO_TOKEN",
@@ -910,6 +918,7 @@
     "OPENAI_API_KEY",
     "OPENROUTER_API_KEY",
     "PROSPEO_API_KEY",
+    "REPLYNODES_API_KEY",
     "SALESFORCE_ACCESS_TOKEN",
     "SAMBANOVA_API_KEY",
     "SCAVIO_API_KEY",
