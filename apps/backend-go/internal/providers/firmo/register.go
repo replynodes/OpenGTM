@@ -1,6 +1,12 @@
 package firmo
 
-import "github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
+import (
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
+
+	// ReplyNodes providers register with the firmographic set, so every
+	// package that wires firmo also gets them.
+	_ "github.com/debpalash/OpenGTM/apps/backend-go/internal/providers/replynodes"
+)
 
 func init() {
 	providers.Register(ipinfo{})

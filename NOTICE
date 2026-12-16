@@ -20,3 +20,11 @@ Certificate of Origin (DCO).
 
 Third-party components keep their own licences. See
 apps/docs/src/content/docs/community/license.md.
+
+Modifications
+-------------
+This copy includes modifications by ReplyNodes (https://replynodes.com),
+Copyright (C) 2026 ReplyNodes, made available under the same AGPL-3.0
+licence: the ReplyNodes enrichment providers in
+apps/backend-go/internal/providers/replynodes and the related registry,
+documentation and test fixture changes.

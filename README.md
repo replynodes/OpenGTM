@@ -61,6 +61,18 @@ Use a [single Linux server with HTTPS](apps/docs/src/content/docs/getting-starte
 
 Coming from v3.0.0? [Follow the upgrade runbook](docs/operations/release-rehearsals.md#upgrade-from-v300). Back up first and keep the original `SECRET_KEY`. The migration is forward-only.
 
+## ReplyNodes integration
+
+This fork, maintained by [ReplyNodes](https://replynodes.com), adds the `replynodes_*` enrichment providers:
+brand and logo, website contacts (email, phone, social profiles), LinkedIn company page, firmographics,
+hiring signals, site map, crawl and Markdown, web and news search, Google Maps, app stores, YouTube,
+Hacker News, Reddit, Instagram, TikTok and shopping data. Paste a ReplyNodes API key into
+**Settings → Enrichment → ReplyNodes** (or set `REPLYNODES_API_KEY`), then pick the providers on any column.
+See [the provider list](apps/docs/src/content/docs/guides/providers.md#replynodes).
+
+The ReplyNodes changes are licensed under the AGPL-3.0, like the rest of OpenGTM. OpenGTM is
+Copyright (C) 2026 Yupcha Softwares Private Limited and the OpenGTM contributors; see [NOTICE](NOTICE).
+
 ## Project
 
 [Connect an AI agent via MCP](apps/docs/src/content/docs/integrations/mcp.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [AGPL-3.0](LICENSE)
