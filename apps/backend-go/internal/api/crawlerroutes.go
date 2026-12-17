@@ -42,8 +42,14 @@ func (c crawlerRoutes) put(w http.ResponseWriter, r *http.Request) {
 		httpx.ValidationError(w, errs...)
 		return
 	}
-	choice, _ := obj["crawler"].(string)
-	if choice != crawler.Builtin && choice != crawler.ReplyNodes {
+	// Store and answer with our own constants, never the submitted string.
+	var choice string
+	switch obj["crawler"] {
+	case crawler.Builtin:
+		choice = crawler.Builtin
+	case crawler.ReplyNodes:
+		choice = crawler.ReplyNodes
+	default:
 		httpx.ValidationError(w, httpx.FieldError{Type: "literal_error", Loc: []any{"body", "crawler"},
 			Msg: "Input should be 'opengtm' or 'replynodes'", Input: obj["crawler"]})
 		return

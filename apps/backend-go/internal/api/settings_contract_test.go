@@ -27,6 +27,13 @@ var retainedSourcesRoutes = []string{
 	"GET /api/settings/sources/registry",
 }
 
+// goOnlySettingsRoutes were added in Go: there is no recorded FastAPI response
+// to replay. They are covered by their own tests (TestCrawlerSetting).
+var goOnlySettingsRoutes = []string{
+	"GET /api/settings/crawler",
+	"PUT /api/settings/crawler",
+}
+
 // contractAreas are the fixture directories that belong to the settings and
 // billing routes (integrations live in their own directory).
 var contractAreas = []string{"settings", "integrations", "billing"}
@@ -84,9 +91,13 @@ func TestEveryMigratedRouteHasAFixture(t *testing.T) {
 	for _, p := range retainedSourcesRoutes {
 		retained[p] = true
 	}
+	goOnly := map[string]bool{}
+	for _, p := range goOnlySettingsRoutes {
+		goOnly[p] = true
+	}
 	var want []string
 	for _, p := range settingsBillingRouter(t).Patterns() {
-		if !retained[p] {
+		if !retained[p] && !goOnly[p] {
 			want = append(want, p)
 		}
 	}
