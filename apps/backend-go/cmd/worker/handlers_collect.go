@@ -10,6 +10,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailverify"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadprogress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
@@ -69,11 +70,15 @@ func liveCollectDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, ge
 	// Maps and decision-maker discovery call the browser directly, outside
 	// the search chain. Never send those queries in SearXNG-only mode.
 	discovery := collect.LiveDiscovery{}
+	// Without a browser service only workspaces on the ReplyNodes crawler can collect (no Maps or
+	// LinkedIn discovery: those drive a browser).
+	noBrowser := false
 	if !web.Search.SearxOnly() {
-		if !sw.Browser.Configured() {
-			return nil, nil, errNoBrowser
+		if sw.Browser.Configured() {
+			discovery.B = sw.Browser
+		} else {
+			noBrowser = true
 		}
-		discovery.B = sw.Browser
 	}
 	app, reg, llmCfg, local := sh.app, sh.reg, sh.llmCfg, sh.local
 	httpc := llm.OperatorClient(cfg.EgressAllowHosts, app)
@@ -115,6 +120,16 @@ func liveCollectDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, ge
 				}}
 		},
 		Emit: func(ws string) collect.Emitter { return collect.BusEmitter{Bus: bus, WS: ws} },
+	}
+	if noBrowser {
+		d.Ready = func(ctx context.Context, ws string) error {
+			if crawler.Enabled(crawler.WithWorkspace(ctx, ws)) {
+				return nil
+			}
+			return errNoBrowser
+		}
+		// No web for the global source_health probes: they have no workspace, so nothing could search.
+		return d, nil, errNoBrowser
 	}
 	log.Info("collect pipeline wired", "provider_caller", prov != nil)
 	return d, web, nil

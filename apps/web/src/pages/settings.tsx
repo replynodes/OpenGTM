@@ -32,6 +32,7 @@ import { Gate } from "@/components/gate"
 import { useLeaveConfirmation } from "@/features/navigation/leave-guard-provider"
 import { ProviderSettingsPanel } from "@/features/settings/provider-settings"
 import { PushSettings, usePushState } from "@/features/settings/push-settings"
+import { CrawlerSettings } from "@/features/settings/crawler-settings"
 
 const SECTION_LABELS = {
   providers: "AI Providers",
@@ -472,6 +473,7 @@ function EnrichmentProvidersTab() {
 
   return (
     <>
+      <CrawlerSettings keySaved={providers.find(p => p.id === "replynodes")?.api_key_masked ?? ""} />
       {failed && <ErrorState title="Could not load enrichment providers" retry={() => void fetchProviders()} />}
       {!failed && !loading && !providers.length && <p className="text-muted-foreground">No enrichment providers</p>}
       {loading ? (

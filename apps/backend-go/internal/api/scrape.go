@@ -18,6 +18,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/identity"
@@ -36,7 +37,9 @@ import (
 // Not ported (controller ruling D4): GET /api/sources and GET /api/trending stay unrouted (404). The scrape routes
 // fetch user-supplied URLs: the Go strict URL guard (scheme, literal and resolved addresses) runs first, then the
 // browser service fetches the page (its own egress proxy re-checks every redirect hop and subrequest). Go never
-// fetches the URL itself and never uses the operator egress client for it.
+// fetches the URL itself and never uses the operator egress client for it. A workspace that uses the ReplyNodes
+// crawler has the guarded URL fetched by the ReplyNodes API instead (POST /api/v2/scraper/scrape only: the global
+// admin's POST /api/v2/scrape has no workspace to bill, so it stays on the browser service).
 
 const (
 	scrapeRate         = "30/minute"
@@ -271,12 +274,44 @@ func jsWall(html string) bool {
 	return strings.Contains(lower, "enable javascript") || (strings.Contains(lower, "please wait...") && utf8.RuneCountInString(html) < 2000)
 }
 
+// fromReplyNodes is the same result from a ReplyNodes page. There is no rendered HTML: HTML is built from the
+// page's Markdown.
+func fromReplyNodes(p crawler.Page) scrapeResult {
+	title := p.Title
+	if title == "" {
+		title = p.URL
+	}
+	html := p.HTML()
+	var emails []string
+	seen := map[string]bool{}
+	// the Markdown first; the HTML adds addresses that are only a link target
+	for _, e := range scrapeEmailRE.FindAllString(p.Markdown+"\n"+html, -1) {
+		if !seen[e] {
+			seen[e] = true
+			emails = append(emails, e)
+		}
+	}
+	return scrapeResult{URL: p.URL, Title: title, Description: p.Description, Method: crawler.ReplyNodes, Emails: emails,
+		WordCount: pyWordCount(p.Markdown), Preview: headRunes(p.Markdown, scrapePreviewChars), HTML: html}
+}
+
 // scrape is UniversalScraper.scrape without the screenshot stream: the URL is guarded, a plain fetch is tried
 // first (method "fast"), and a JS wall, a non-200 or a fetch error falls back to the real browser with lazy-load
 // scrolling (method "robust"). A blocked destination is a security decision, not a reason to retry elsewhere.
 func (h *scrapeRoutes) scrape(ctx context.Context, pageURL string) (scrapeResult, error) {
 	if err := h.guard.check(ctx, pageURL); err != nil {
 		return scrapeResult{}, err
+	}
+	remote, err := crawler.Active(ctx)
+	if err != nil {
+		return scrapeResult{}, err
+	}
+	if remote != nil { // its failures are the answer; the browser service is not tried
+		page, err := remote.Page(ctx, pageURL)
+		if err != nil {
+			return scrapeResult{}, err
+		}
+		return fromReplyNodes(page), nil
 	}
 	if h.render == nil || !browserConfigured(h.render) {
 		return scrapeResult{}, browserclient.ErrUnavailable
@@ -322,7 +357,10 @@ func browserConfigured(r pageRenderer) bool {
 
 // failure maps a scrape error to an HTTP status and a message that carries no upstream text.
 func failure(err error) (int, string) {
+	var ce *crawler.Error
 	switch {
+	case errors.As(err, &ce): // its text carries no key and no upstream body
+		return http.StatusBadGateway, ce.Error()
 	case errors.Is(err, errURLBlocked):
 		return http.StatusBadRequest, err.Error()
 	case errors.Is(err, browserclient.ErrUnavailable), errors.Is(err, browserclient.ErrUnauthorized):
@@ -374,7 +412,11 @@ func (h *scrapeRoutes) publicRun(w http.ResponseWriter, r *http.Request) {
 		httpx.Detail(w, http.StatusBadRequest, "url is required")
 		return
 	}
-	res, err := h.scrape(r.Context(), pageURL)
+	ctx := r.Context()
+	if ws, ok := identity.WorkspaceFrom(ctx); ok {
+		ctx = crawler.WithWorkspace(ctx, ws.WorkspaceID)
+	}
+	res, err := h.scrape(ctx, pageURL)
 	if err != nil {
 		status, msg := failure(err)
 		if errors.Is(err, errURLBlocked) {

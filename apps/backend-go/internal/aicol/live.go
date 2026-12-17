@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 )
 
@@ -59,6 +60,9 @@ type Extractor interface {
 type WebPages struct {
 	Fetcher   *leadweb.Fetcher
 	Extractor Extractor
+	// Workspace selects the crawler: with ReplyNodes its Markdown is the page
+	// and no Extractor is needed.
+	Workspace string
 }
 
 const previewChars = 2000
@@ -66,6 +70,16 @@ const previewChars = 2000
 // Fetch implements PageFetcher. Like the legacy scraper, whatever page the fetch returned
 // (also an error status page) is read; a transport failure or a blocked URL is an error.
 func (w WebPages) Fetch(ctx context.Context, u string) (string, error) {
+	ctx = crawler.WithWorkspace(ctx, w.Workspace)
+	if cs, err := crawler.Active(ctx); err != nil {
+		return "", err
+	} else if cs != nil {
+		page, err := cs.Page(ctx, u)
+		if err != nil {
+			return "", err
+		}
+		return truncRunes(page.Markdown, previewChars), nil
+	}
 	if w.Fetcher == nil || w.Extractor == nil {
 		return "", errors.New("page fetching is not configured")
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect/scrapers"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailverify"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadprogress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
@@ -41,6 +42,7 @@ func (l LiveWeb) Search(ctx context.Context, q string, n int) []leadweb.Hit {
 }
 
 func (l LiveWeb) Fetch(ctx context.Context, url string, tier int, timeout time.Duration) (string, bool) {
+	ctx = crawler.WithWorkspace(ctx, l.WS)
 	r := l.W.Fetch.Fetch(ctx, url, leadweb.FetchOptions{Tier: tier, Timeout: timeout})
 	return r.Text, r.OK()
 }

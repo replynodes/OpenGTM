@@ -10,6 +10,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/aicol"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/llm"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/playbooks"
@@ -57,7 +58,7 @@ func aiColsDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, sh *wor
 		log.Warn("BROWSER_SERVICE_URL is not set: browser rendering is unavailable; configured web API providers remain available")
 	}
 	appEnv, allow := cfg.AppEnv, cfg.EgressAllowHosts
-	return func(_ context.Context, ws string) aicol.Deps {
+	return func(ctx context.Context, ws string) aicol.Deps {
 		d := aicol.Deps{
 			LLM: llm.New(llm.Options{Settings: app, HTTP: httpc, Usage: aicol.UsageTap{Next: &llm.PgUsage{Pool: pool}}, WorkspaceID: ws,
 				Config: llmCfg, Registry: reg, Log: log}),
@@ -73,6 +74,11 @@ func aiColsDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, sh *wor
 			}
 			if web.Spicrawl != nil {
 				d.Pages = web.Spicrawl
+			}
+			// The ReplyNodes crawler, when chosen, replaces both, with or without a browser.
+			if crawler.Enabled(crawler.WithWorkspace(ctx, ws)) {
+				d.Search = aicol.WebSearch{Searcher: web.Search, Workspace: ws}
+				d.Pages = aicol.WebPages{Fetcher: web.Fetch, Workspace: ws}
 			}
 		}
 		return d

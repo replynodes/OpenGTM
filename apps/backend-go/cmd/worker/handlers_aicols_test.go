@@ -6,12 +6,14 @@ import (
 	"testing"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/workbook"
 )
 
 // The in-process AI columns are always wired since the plan 15 cutover (GO_NATIVE_AI_COLUMNS is retired), with web
 // search/page fetch use only configured browser or opt-in API providers; without shared settings nothing is wired.
 func TestWireAICols(t *testing.T) {
+	crawler.Install(nil) // another test may have left its crawler settings installed
 	cfg := config.Config{SecretKey: "a-strong-secret-key-of-32-bytes-or-more", AppEnv: "development"}
 	sh, err := newWorkerShared(cfg, nil)
 	if err != nil {
@@ -44,6 +46,7 @@ func TestWireAICols(t *testing.T) {
 }
 
 func TestWireAIColsWithFirecrawlWithoutBrowser(t *testing.T) {
+	crawler.Install(nil) // another test may have left its crawler settings installed
 	for _, key := range []string{"BROWSER_SERVICE_URL", "BROWSER_SERVICE_TOKEN", "SERPAPI_KEY", "BING_SEARCH_KEY",
 		"GOOGLE_CSE_KEY", "GOOGLE_CSE_ID", "BRAVE_SEARCH_KEY", "SERPINGAPI_API_KEY", "SERPLY_API_KEY"} {
 		t.Setenv(key, "")
@@ -66,6 +69,7 @@ func TestWireAIColsWithFirecrawlWithoutBrowser(t *testing.T) {
 }
 
 func TestWireAIColsWithSpicrawlWithoutBrowser(t *testing.T) {
+	crawler.Install(nil) // another test may have left its crawler settings installed
 	for _, key := range []string{"BROWSER_SERVICE_URL", "BROWSER_SERVICE_TOKEN", "SERPAPI_KEY", "BING_SEARCH_KEY",
 		"GOOGLE_CSE_KEY", "GOOGLE_CSE_ID", "BRAVE_SEARCH_KEY", "SERPINGAPI_API_KEY", "SERPLY_API_KEY", "FIRECRAWL_API_KEY"} {
 		t.Setenv(key, "")

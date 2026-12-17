@@ -9,6 +9,8 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler/crawlertest"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/queue"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/telemetry"
@@ -83,4 +85,31 @@ func keys(m map[string]runner) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// Without a browser service the pipeline is wired for workspaces on the ReplyNodes crawler only.
+func TestCollectWithoutBrowserNeedsTheReplyNodesCrawler(t *testing.T) {
+	cfg := config.Config{SecretKey: "a-strong-secret-key-of-32-bytes-or-more", AppEnv: "test"}
+	sh, err := newWorkerShared(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// a fresh leadweb: workerLeadweb keeps one per process, maybe built with a browser by another test
+	d, web, err := liveCollectDeps(cfg, nil, telemetry.NewLogger(io.Discard), envMap(map[string]string{}), nil, sh)
+	if !errors.Is(err, errNoBrowser) || d == nil || web != nil {
+		t.Fatalf("deps %v, web %v, err %v", d != nil, web != nil, err)
+	}
+	ctx := t.Context()
+	crawler.Install(nil) // another test may have left its crawler settings installed
+	if err := d.CheckReady(ctx, "ws1"); !queue.IsPermanent(err) || !errors.Is(err, errNoBrowser) {
+		t.Fatalf("no crawler: %v", err)
+	}
+	fake := crawlertest.Install(t)
+	if err := d.CheckReady(ctx, "ws1"); err != nil {
+		t.Fatalf("with a ReplyNodes key: %v", err)
+	}
+	fake.Set(crawler.SettingKey, crawler.Builtin)
+	if err := d.CheckReady(ctx, "ws1"); !errors.Is(err, errNoBrowser) {
+		t.Fatalf("switched back: %v", err)
+	}
 }

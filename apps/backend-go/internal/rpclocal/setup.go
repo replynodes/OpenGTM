@@ -8,6 +8,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/emailverify"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
@@ -47,6 +48,11 @@ func Configure(s Setup) (*Caller, error) {
 		return nil, err
 	}
 	providers.SetLocalGate(cfg.Local.Enabled)
+	// Every process that serves providers also chooses the crawler here: with a REPLYNODES_API_KEY the
+	// ReplyNodes API fetches pages and searches, unless CRAWLER_PROVIDER is "opengtm".
+	if s.Secrets != nil {
+		crawler.Install(&crawler.Router{Secrets: s.Secrets, Pool: s.Pool})
+	}
 	bc, web := s.Browser, s.Web
 	if bc == nil {
 		bc = browserclient.New(cfg.BrowserURL, cfg.BrowserToken.Reveal(), nil)

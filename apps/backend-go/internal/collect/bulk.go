@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/queue"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/tenancy"
@@ -43,6 +44,10 @@ func HandleBulkEnrich(ctx context.Context, d Deps, c *queue.Claim) error {
 	if err != nil {
 		return err
 	}
+	if err := d.CheckReady(ctx, ws); err != nil {
+		return err
+	}
+	ctx, crawl := crawler.Track(crawler.WithWorkspace(ctx, ws))
 	r := d.For(ws)
 	em := d.Emit(ws)
 	emit := func(typ string, f ...any) {
@@ -123,6 +128,10 @@ func HandleBulkEnrich(ctx context.Context, d Deps, c *queue.Claim) error {
 			done++
 			emit("bulk_enrich_progress", "job_id", p.JobID, "done", done, "total", len(targets))
 		}
+	}
+	if cerr := crawl.Fatal(); cerr != nil {
+		// What was found is saved; say why the rest was not.
+		return &queue.PermanentError{Err: fail(cerr)}
 	}
 	emit("bulk_enrich_done", "job_id", p.JobID, "updated", updated, "total", len(leads))
 	return nil

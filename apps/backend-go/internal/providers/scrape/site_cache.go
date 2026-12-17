@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
 )
 
@@ -104,12 +105,19 @@ func forField(out providers.Output, in providers.Input) providers.Output {
 // remember runs compute for key unless the memory has the answer. The answer is stored only when the walk finished
 // on its own (no error, caller's context alive).
 func (s *siteMemory) remember(ctx context.Context, key string, in providers.Input,
-	compute func() (providers.Output, error)) (providers.Output, error) {
+	compute func(context.Context) (providers.Output, error)) (providers.Output, error) {
+	// The two crawlers, and the workspaces paying for ReplyNodes, never share entries.
+	key = crawler.CacheScope(ctx) + key
 	if out, ok := s.get(key); ok {
 		return forField(out, in), nil
 	}
-	out, err := compute()
-	if err == nil && ctx.Err() == nil {
+	ctx, report := crawler.Track(ctx)
+	out, err := compute(ctx)
+	if err == nil {
+		// A ReplyNodes failure is the answer, not "nothing found".
+		out = crawler.Surface(report, out)
+	}
+	if err == nil && ctx.Err() == nil && report.Err() == nil {
 		s.put(key, forField(out, in))
 	}
 	return out, err

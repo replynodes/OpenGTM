@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadsread"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadswrite"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
@@ -105,6 +106,7 @@ func (t *Turn) enrichLead(ctx context.Context, a map[string]any) (string, bool, 
 			fields = append(fields, "website_error: website URL is not allowed")
 		default:
 			sctx, cancel := context.WithTimeout(providers.WithWorkspace(ctx, t.WS), enrichScrapeTimeout)
+			sctx, crawl := crawler.Track(sctx)
 			out, err := scraper.Enrich(sctx, nil, noKey, enrichInput(l))
 			cancel()
 			switch {
@@ -114,6 +116,9 @@ func (t *Turn) enrichLead(ctx context.Context, a map[string]any) (string, bool, 
 				t.logger().Warn("copilot enrich_lead website scrape failed", "err_type", fmt.Sprintf("%T", err))
 				fields = append(fields, "website_error: website scrape failed")
 			default:
+				if cerr := crawl.Err(); cerr != nil {
+					fields = append(fields, "website_error: "+cerr.Error())
+				}
 				if v := outString(out.Extra, "email"); v != "" && !leadHasEmail(l) {
 					set("email", "email", v, &email)
 				}
@@ -131,6 +136,7 @@ func (t *Turn) enrichLead(ctx context.Context, a map[string]any) (string, bool, 
 	}
 	if hasFinder && update["email"] == nil && !leadHasEmail(l) && (l.Company != "" || leadHasWebsite(l)) {
 		sctx, cancel := context.WithTimeout(providers.WithWorkspace(ctx, t.WS), enrichScrapeTimeout)
+		sctx, crawl := crawler.Track(sctx)
 		out, err := finder.Enrich(sctx, nil, noKey, enrichInput(l))
 		cancel()
 		switch {
@@ -141,6 +147,8 @@ func (t *Turn) enrichLead(ctx context.Context, a map[string]any) (string, bool, 
 		default:
 			if v, _ := out.Value.(string); out.Error == "" && v != "" {
 				set("email", "email", v, &email)
+			} else if cerr := crawl.Err(); cerr != nil {
+				fields = append(fields, "email_error: "+cerr.Error())
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/config"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 )
 
 // Browser is the part of *browserclient.Client leadweb uses (fakes in tests).
@@ -100,6 +101,14 @@ func (s *Searcher) run(ctx context.Context, method, query string, o SearchOption
 	if n <= 0 {
 		n = 10
 	}
+	if crawler.WorkspaceFrom(ctx) == "" {
+		ctx = crawler.WithWorkspace(ctx, o.Workspace)
+	}
+	if cs, err := crawler.Active(ctx); err != nil {
+		return nil, err
+	} else if cs != nil {
+		return s.remote(ctx, cs, method, query, n, o, cache)
+	}
 	var key string
 	if cache {
 		key = CacheKey(o.Workspace, method, query, n, s.cfg.SearchBackends)
@@ -167,6 +176,42 @@ func (s *Searcher) run(ctx context.Context, method, query string, o SearchOption
 	return nil, nil
 }
 
+// remote is run through the ReplyNodes crawler: its own cache entries, and no
+// fallback to the built-in engines. ReplyNodes has no news search.
+func (s *Searcher) remote(ctx context.Context, cs *crawler.Session, method, query string, n int, o SearchOptions, cache bool) ([]Hit, error) {
+	if method != "text" {
+		return nil, errNoRemoteNews
+	}
+	var key string
+	if cache {
+		ws := o.Workspace
+		if ws == "" {
+			ws = crawler.WorkspaceFrom(ctx)
+		}
+		key = CacheKey(ws, method, query, n, crawler.ReplyNodes)
+		if hits, ok := s.cache.Get(key); ok {
+			return hits, nil
+		}
+	}
+	res, err := cs.Search(ctx, query, n)
+	if err != nil {
+		return nil, err
+	}
+	hits := make([]Hit, 0, len(res))
+	for _, r := range res {
+		hits = append(hits, Hit{Title: r.Title, Href: r.URL, Body: r.Snippet, Source: r.Source})
+	}
+	if len(hits) == 0 {
+		hits = nil
+	}
+	if cache {
+		s.cache.Put(key, hits, len(hits) == 0)
+	}
+	return hits, nil
+}
+
+var errNoRemoteNews = errors.New("leadweb: news search is not offered by the ReplyNodes crawler")
+
 func toHits(hs []browserclient.SearchHit) []Hit {
 	out := make([]Hit, 0, len(hs))
 	for _, h := range hs {
@@ -186,6 +231,16 @@ var ErrSearchFailed = errors.New("leadweb: search failed")
 func (s *Searcher) WebSearch(ctx context.Context, query string, maxResults int, raiseErrors bool) ([]Hit, error) {
 	if maxResults <= 0 {
 		maxResults = 10
+	}
+	if cs, err := crawler.Active(ctx); err != nil || cs != nil {
+		var hits []Hit
+		if err == nil {
+			hits, err = s.remote(ctx, cs, "text", query, maxResults, SearchOptions{}, false)
+		}
+		if !raiseErrors {
+			err = nil
+		}
+		return hits, err
 	}
 	hits, err := s.searx.search(ctx, query, "text", maxResults)
 	if len(hits) > 0 || s.cfg.SearxOnly {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/aicol"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/canonjson"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/llm"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/manifest"
@@ -28,6 +29,16 @@ type AIColumns struct {
 	// For returns the column collaborators of a workspace: an LLM client that accounts
 	// usage to the workspace, operator settings, search, page fetching and the URL guard.
 	For func(ctx context.Context, workspaceID string) aicol.Deps
+}
+
+// crawlerCell attributes ReplyNodes crawler calls to the cell's spend budget.
+func (rs *runState) crawlerCell(col column, rowID, leadID int64) crawler.Cell {
+	row := fmt.Sprintf("row:%d", rowID)
+	if rowID == 0 {
+		row = fmt.Sprintf("lead:%d", leadID)
+	}
+	return crawler.Cell{WorkbookID: rs.p.WorkbookID, RunID: rs.spendRunID(), RowIdentity: row, ColumnID: col.ID,
+		Lease: rs.leaseFence()}
 }
 
 // aiDeps builds the run's column collaborators once.
@@ -45,6 +56,13 @@ type aiState struct {
 // nativeColumn runs one ai_formula / research / agent cell in process and answers like the
 // column RPC: status ok/error/timeout and the decoded fields.
 func (rs *runState) nativeColumn(ctx context.Context, lead map[string]any, col column, rowID, leadID int64) (status string, out pyOutput, err error) {
+	ctx, crawl := crawler.Track(crawler.WithCell(ctx, rs.crawlerCell(col, rowID, leadID)))
+	defer func() {
+		// An answer built on failed web calls is not one: show why they failed.
+		if cerr := crawl.Err(); cerr != nil && err == nil && status != "timeout" {
+			status, out = "ok", pyOutput{Error: cerr.Error()}
+		}
+	}()
 	if col.Type == rpcAgent {
 		// The overall deadline of the RPC path (review wave 3b L9): per-tool timeouts and an
 		// unbounded policy.max_steps alone do not bound the cell. A paid call cut by it is

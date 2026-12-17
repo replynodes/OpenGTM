@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collectintent"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadscore"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 )
@@ -483,6 +484,14 @@ func (j *job) run(ctx context.Context) error {
 		return err
 	}
 	_ = j.store.RecordSourceRun(ctx, region, tally.runs()) // never fatal (legacy logged at debug)
+	// Failed searches and pages only thin the results; an account failure of the ReplyNodes crawler
+	// (key, credits, spend check, outage) must be said, not read as "nothing found".
+	if cerr := crawler.FatalIn(ctx); cerr != nil {
+		if count == 0 {
+			return cerr
+		}
+		j.progress("web", "⚠️ "+cerr.Error()+" (results are incomplete)")
+	}
 	if err := j.ledger.CompleteJob(ctx, j.id, count); err != nil {
 		return &ledgerError{err}
 	}

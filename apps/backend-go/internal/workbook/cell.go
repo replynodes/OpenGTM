@@ -13,6 +13,7 @@ import (
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/canonjson"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/colgraph"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/manifest"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/provcall"
@@ -494,6 +495,7 @@ func (rs *runState) waterfall(ctx context.Context, lead map[string]any, col colu
 	if col.isVerifyColumn() && rs.deps.Verify != nil {
 		return rs.verifyColumn(ctx, lead, col, rowID, leadID)
 	}
+	ctx = crawler.WithCell(ctx, rs.crawlerCell(col, rowID, leadID))
 	configured, explicit := col.explicitChain()
 	chain := configured
 	if !explicit {

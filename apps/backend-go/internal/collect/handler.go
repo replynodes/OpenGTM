@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collectledger"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/queue"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/tenancy"
 )
@@ -34,6 +35,20 @@ type Deps struct {
 	For func(ws string) *Runner
 	// Emit returns the progress emitter of a workspace.
 	Emit func(ws string) Emitter
+	// Ready refuses a workspace whose collections cannot run in this process (no browser service
+	// and no ReplyNodes crawler). nil: every workspace can.
+	Ready func(ctx context.Context, ws string) error
+}
+
+// CheckReady applies Ready as a permanent job error.
+func (d Deps) CheckReady(ctx context.Context, ws string) error {
+	if d.Ready == nil {
+		return nil
+	}
+	if err := d.Ready(ctx, ws); err != nil {
+		return &queue.PermanentError{Err: fmt.Errorf("worker: collection cannot run: %w", err)}
+	}
+	return nil
 }
 
 type collectPayload struct {
@@ -77,6 +92,10 @@ func HandleCollect(ctx context.Context, d Deps, c *queue.Claim) error {
 	if err != nil {
 		return err
 	}
+	if err := d.CheckReady(ctx, ws); err != nil {
+		return err
+	}
+	ctx, crawl := crawler.Track(crawler.WithWorkspace(ctx, ws))
 	led := PgLedger{d.Pool, ws}
 	status, _, intent, found, err := led.Detail(ctx, p.JobID)
 	if err != nil {
@@ -116,6 +135,10 @@ func HandleCollect(ctx context.Context, d Deps, c *queue.Claim) error {
 	}
 	if st == "done" || st == "cancelled" {
 		return nil
+	}
+	if msg != "" && crawl.Fatal() != nil {
+		// A retry would repeat the run's other spend (LLM, providers) against the same refusal.
+		return &queue.PermanentError{Err: errors.New(msg)}
 	}
 	if msg != "" {
 		return errors.New(msg)

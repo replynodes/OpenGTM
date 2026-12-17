@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/httpx"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadsread"
@@ -433,7 +434,8 @@ func (e *enrichRun) findEmails() {
 		e.out.event("step", "error", "message", "Email finder is not available")
 		return
 	}
-	out, err := p.Enrich(providers.WithWorkspace(e.ctx, e.ws), e.h.userHTTP, noKey, providers.Input{Lead: e.leadMap(), Field: "email"})
+	ctx, crawl := crawler.Track(providers.WithWorkspace(e.ctx, e.ws))
+	out, err := p.Enrich(ctx, e.h.userHTTP, noKey, providers.Input{Lead: e.leadMap(), Field: "email"})
 	if err != nil {
 		if e.ctx.Err() == nil {
 			e.fail("the email search", err)
@@ -447,6 +449,9 @@ func (e *enrichRun) findEmails() {
 			return
 		}
 		e.out.event("step", "result", "email", email)
+	} else if cerr := crawl.Err(); cerr != nil {
+		e.out.event("step", "error", "message", cerr.Error())
+		return
 	} else {
 		e.out.event("step", "result", "message", "No email found")
 	}
@@ -471,7 +476,8 @@ func (e *enrichRun) scrapeWebsite() {
 		e.out.event("step", "error", "message", "Website scraper is not available")
 		return
 	}
-	out, err := p.Enrich(providers.WithWorkspace(e.ctx, e.ws), e.h.userHTTP, noKey, providers.Input{Lead: e.leadMap(), Field: "email"})
+	ctx, crawl := crawler.Track(providers.WithWorkspace(e.ctx, e.ws))
+	out, err := p.Enrich(ctx, e.h.userHTTP, noKey, providers.Input{Lead: e.leadMap(), Field: "email"})
 	if err != nil {
 		if e.ctx.Err() == nil {
 			e.fail("the website scrape", err)
@@ -501,6 +507,9 @@ func (e *enrichRun) scrapeWebsite() {
 			return
 		}
 		e.out.event("step", "result", "fields_updated", order)
+	} else if cerr := crawl.Err(); cerr != nil {
+		e.out.event("step", "error", "message", cerr.Error())
+		return
 	} else {
 		e.out.event("step", "result", "message", "No new data found")
 	}

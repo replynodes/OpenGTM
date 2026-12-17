@@ -111,6 +111,9 @@ type CollectCollector struct{ Deps *collect.Deps }
 
 // Submit runs the collection inline and returns its job id.
 func (c CollectCollector) Submit(ctx context.Context, ws, query string) (string, error) {
+	if err := c.Deps.CheckReady(ctx, ws); err != nil {
+		return "", err
+	}
 	return collect.Submitter{Pool: c.Deps.Pool, Runner: c.Deps.For(ws), Emit: c.Deps.Emit}.Submit(ctx, ws, query)
 }
 
@@ -129,6 +132,9 @@ func KeyedJobID(ws, key string) string {
 // that id (Submitter.NewID), so the next attempt finds it.
 func (c CollectCollector) SubmitKeyed(ctx context.Context, ws, query, key string) (string, error) {
 	id := KeyedJobID(ws, key)
+	if err := c.Deps.CheckReady(ctx, ws); err != nil {
+		return "", err
+	}
 	st, err := collect.PgLedger{Pool: c.Deps.Pool, WS: ws}.Status(ctx, id)
 	if err != nil {
 		return "", err

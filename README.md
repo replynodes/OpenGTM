@@ -70,6 +70,10 @@ Hacker News, Reddit, Instagram, TikTok and shopping data. Paste a ReplyNodes API
 **Settings → Enrichment → ReplyNodes** (or set `REPLYNODES_API_KEY`), then pick the providers on any column.
 See [the provider list](apps/docs/src/content/docs/guides/providers.md#replynodes).
 
+With a key, ReplyNodes also replaces the built-in crawler for reading pages and web search. Switch back
+under **Settings → Enrichment → Crawler**. See
+[what it covers and costs](apps/docs/src/content/docs/guides/providers.md#crawler-opengtm-or-replynodes).
+
 The ReplyNodes changes are licensed under the AGPL-3.0, like the rest of OpenGTM. OpenGTM is
 Copyright (C) 2026 Yupcha Softwares Private Limited and the OpenGTM contributors; see [NOTICE](NOTICE).
 

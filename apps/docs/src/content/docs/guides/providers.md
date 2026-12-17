@@ -46,6 +46,38 @@ The key is sent only as an `Authorization: Bearer` header to `https://api.replyn
 | `replynodes_tiktok` | tiktok_followers, tiktok_bio, tiktok_url | no price yet |
 | `replynodes_shopping` | shopping_top_product, shopping_result_count | no price yet |
 
+### Crawler: OpenGTM or ReplyNodes
+
+The crawler is what reads web pages and searches the web for the built-in providers
+(`website_scraper`, `deep_scraper`, research and lead collection columns, the Scraper page).
+
+- **No ReplyNodes key:** OpenGTM's own crawler, as before.
+- **With a key:** ReplyNodes by default. Switch back under **Settings → Enrichment → Crawler**
+  (administrators), or set `CRAWLER_PROVIDER=opengtm`.
+
+The choice is one setting for the whole install. It applies to each workspace that has a
+ReplyNodes key; a workspace without one stays on the OpenGTM crawler. ReplyNodes does not need
+the browser service, so it also works in the low-memory install.
+
+| Call | Credits | Counted as |
+|---|---|---|
+| Page (Markdown) | 3 | $0.006 |
+| Site map | 5 | $0.01 |
+| Web search | 10 | $0.02 |
+
+Every call passes the same spend check as other paid providers: inside a workbook cell it counts
+against the workbook budget. If a call fails (key rejected, no credits, limit, outage), the error
+is shown. The other crawler is not tried.
+
+Limits:
+
+- ReplyNodes returns the main content as Markdown, not the page's HTML. Contacts that appear only
+  in a header or footer can be missed, and structured data in the page code is not read.
+- Always fetched by OpenGTM: Google Maps and LinkedIn discovery, tech stack detection, company
+  data read from page code, the onboarding company website check, person intelligence, news feeds
+  and news search, source health checks, document search connectors and `POST /api/v2/scrape`.
+- A result cached before you switch can still be returned until it expires.
+
 ## Paid, bring-your-own-key
 
 | Provider id | Fills | Key | Free tier | List price |

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
 )
 
@@ -99,6 +100,7 @@ func ddgsSearch(ctx context.Context, _ *http.Client, input json.RawMessage) (*pr
 	if s == nil {
 		return OutputDict("ddgs_search", fail(in, errNoWeb)), nil
 	}
+	ctx, report := crawler.Track(ctx)
 	results := []any{}
 	for _, h := range s.Text(ctx, q, n) {
 		o := providers.NewObj()
@@ -109,6 +111,9 @@ func ddgsSearch(ctx context.Context, _ *http.Client, input json.RawMessage) (*pr
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if err := report.Err(); err != nil && len(results) == 0 {
+		return OutputDict("ddgs_search", fail(in, err.Error())), nil
 	}
 	return OutputDict("ddgs_search", ok(in, 1.0, "results", results)), nil
 }
@@ -123,11 +128,12 @@ func jobspySignals(ctx context.Context, c *http.Client, input json.RawMessage) (
 	if m, ok := pyStrictInt(raw["max_jobs"]); ok && m >= 1 {
 		j.MaxJobs = min(m, 20)
 	}
+	ctx, report := crawler.Track(ctx)
 	out, err := j.Enrich(ctx, c, nil, providers.Input{Lead: leadFromRaw(raw)})
 	if err != nil {
 		return nil, err
 	}
-	return OutputDict("jobspy_signals", out), nil
+	return OutputDict("jobspy_signals", crawler.Surface(report, out)), nil
 }
 
 // ── mcp/rpc_tools.py McpGetHiringSignals ───────────────────────────────────
@@ -135,9 +141,14 @@ func jobspySignals(ctx context.Context, c *http.Client, input json.RawMessage) (
 func mcpHiringSignals(ctx context.Context, c *http.Client, input json.RawMessage) (*providers.Obj, error) {
 	raw := rawObject(input)
 	company, _ := raw["company"].(string)
+	ctx, report := crawler.Track(ctx)
 	out, err := JobSpy{}.Enrich(ctx, c, nil, providers.Input{Lead: map[string]any{"company": company}})
 	if err != nil {
 		return nil, err
+	}
+	if cerr := report.Err(); cerr != nil && crawler.Surface(report, out).Error == cerr.Error() {
+		// "no signals" would read as "not hiring".
+		return OutputDict("mcp.get_hiring_signals", fail(providers.Input{}, cerr.Error())), nil
 	}
 	data := out.Extra
 	if data == nil {
@@ -185,12 +196,24 @@ func personIntelDeep(ctx context.Context, _ *http.Client, input json.RawMessage)
 	if !isStr || !(strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")) || len(u) > piMaxURL {
 		return piFail("url must be an http(s) URL"), nil
 	}
-	b := current().Browser
-	if b == nil {
-		return piFail("scrape failed: " + errNoWeb), nil
-	}
-	text, found, err := piRender(ctx, b, u)
+	var text string
+	var found bool
+	remote, err := crawler.Active(ctx)
 	if err != nil {
+		return piFail("scrape failed: " + err.Error()), nil
+	}
+	if remote != nil {
+		page, err := remote.Page(ctx, u)
+		if err != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, cerr
+			}
+			return piFail("scrape failed: " + err.Error()), nil
+		}
+		text, found = page.Markdown, page.Markdown != ""
+	} else if b := current().Browser; b == nil {
+		return piFail("scrape failed: " + errNoWeb), nil
+	} else if text, found, err = piRender(ctx, b, u); err != nil {
 		if cerr := ctx.Err(); cerr != nil {
 			return nil, cerr
 		}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/browserclient"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 )
 
@@ -35,6 +36,10 @@ func (r FetchResult) Phones() []string { return FetchPhones(r.Text) }
 // engine, escalating to a real browser on a challenge / JS-only page and to
 // FlareSolverr when still challenged. Every URL is checked with the Go egress
 // guard first; the service re-checks every hop.
+//
+// A workspace that uses the ReplyNodes crawler (internal/crawler) gets the
+// page from it instead, rendered as a small HTML document; none of the above
+// runs for it and there is no fallback.
 type Fetcher struct {
 	browser Browser
 	limiter *RateLimiter
@@ -68,6 +73,18 @@ func (f *Fetcher) Fetch(ctx context.Context, rawURL string, o FetchOptions) Fetc
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		res.Error = "blocked url"
+		return res
+	}
+	if cs, err := crawler.Active(ctx); err != nil {
+		res.Error = err.Error()
+		return res
+	} else if cs != nil {
+		page, err := cs.Page(ctx, rawURL)
+		if err != nil {
+			res.Error = err.Error()
+			return res
+		}
+		res.StatusCode, res.Text, res.TierUsed = 200, page.HTML(), 2
 		return res
 	}
 	domain := u.Host

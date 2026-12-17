@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/cooldown"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/enrichcache"
@@ -267,6 +268,7 @@ func (r *Runner) runGo(ctx context.Context, ws string, p providers.Provider, in 
 
 	cctx, cancel := pausectx.WithTimeout(providers.WithWorkspace(ctx, ws), timeout) // queue waits pause the clock
 	defer cancel()
+	cctx, crawl := crawler.Track(cctx)
 	select {
 	case r.sem <- struct{}{}:
 	case <-cctx.Done():
@@ -306,6 +308,10 @@ func (r *Runner) runGo(ctx context.Context, ws string, p providers.Provider, in 
 				}
 			}()
 			res.out, res.err = p.Enrich(cctx, client, key, in)
+			if res.err == nil {
+				// A ReplyNodes crawler failure is the answer, not "nothing found".
+				res.out = crawler.Surface(crawl, res.out)
+			}
 		}()
 		if !state.CompareAndSwap(0, 2) {
 			telemetry.ProviderCallReturned()

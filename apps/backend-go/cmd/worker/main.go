@@ -475,7 +475,11 @@ func buildRunner(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) (runne
 	// collection-query source workbooks (plan 15 WP-CUTOVER: it used to be wired twice).
 	cd, web, cerr := liveCollectDeps(cfg, pool, log, config.Getenv, provRPC, sh)
 	if cerr != nil {
-		log.Error("collect pipeline not wired: collect, bulk_enrich, source_health_check and collection-query source workbooks will fail", "err", cerr)
+		if cd == nil {
+			log.Error("collect pipeline not wired: collect, bulk_enrich, source_health_check and collection-query source workbooks will fail", "err", cerr)
+		} else {
+			log.Warn("no browser service: source_health_check will fail; collect, bulk_enrich and collection-query source workbooks run only for workspaces on the ReplyNodes crawler", "err", cerr)
+		}
 	}
 	for typ, h := range leadgenHandlers(cfg, pool, log, leadgenOpts{prober: nativeProber(web), why: errText(cerr)}) {
 		handlers[typ] = h

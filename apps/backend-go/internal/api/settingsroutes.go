@@ -64,6 +64,9 @@ func RegisterSettings(r *httpx.Router, d Deps) {
 	r.Handle("PUT /api/settings/workspace-integrations/{integration_id}", http.HandlerFunc(integ.wsUpdate), user...)
 	ws := append(append([]httpx.Middleware{}, user...), identity.Workspace(d.Identity))
 	r.Handle("GET /api/settings/llm-usage", http.HandlerFunc(s.llmUsage), ws...)
+	cr := crawlerRoutes{settingsRoutes: s, secrets: integ.integ.WS}
+	r.Handle("GET /api/settings/crawler", http.HandlerFunc(cr.get), ws...)
+	r.Handle("PUT /api/settings/crawler", http.HandlerFunc(cr.put), admin...)
 }
 
 type settingsRoutes struct {

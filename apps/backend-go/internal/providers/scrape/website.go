@@ -19,6 +19,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/egress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
@@ -38,7 +39,7 @@ func (w websiteScraper) Enrich(ctx context.Context, c *http.Client, key func() (
 	if website == "" {
 		return fail(in, "No website URL available"), nil
 	}
-	return websiteMemory.remember(ctx, normalizeWebsiteURL(website), in, func() (providers.Output, error) {
+	return websiteMemory.remember(ctx, normalizeWebsiteURL(website), in, func(ctx context.Context) (providers.Output, error) {
 		return w.enrich(ctx, c, key, in)
 	})
 }
@@ -51,6 +52,9 @@ func (websiteScraper) enrich(ctx context.Context, _ *http.Client, _ func() (stri
 	}
 	site := normalizeWebsiteURL(website)
 	data := leadweb.ScanSite(site, func(u string) (string, bool) {
+		if crawler.FatalIn(ctx) != nil { // the account refused: the other pages would be too
+			return "", false
+		}
 		r := fe.Fetch(ctx, u, leadweb.FetchOptions{Tier: 2, Timeout: 12 * time.Second})
 		return r.Text, r.OK()
 	})
@@ -585,6 +589,38 @@ func employeeCount(v any) (string, bool) {
 	return "", false
 }
 
+// remoteDeepPaths narrows the guessed pages to those the ReplyNodes site map
+// lists, so that pages the site does not have are not paid for. An empty or
+// unavailable map leaves the full list; an account failure ends the walk.
+func remoteDeepPaths(ctx context.Context, s *crawler.Session, base string) ([]string, error) {
+	urls, err := s.Map(ctx, base)
+	if fatalCrawlerError(err) {
+		return nil, err
+	}
+	listed := map[string]bool{}
+	for _, raw := range urls {
+		if u, perr := url.Parse(raw); perr == nil && bareDomain(raw, false) == bareDomain(base, false) {
+			listed[strings.ToLower(strings.TrimSuffix(u.Path, "/"))] = true
+		}
+	}
+	if len(listed) == 0 {
+		return dsPages, nil
+	}
+	paths := []string{"/"}
+	for _, p := range dsPages[1:] {
+		// "/about-us/" and "/about-us" are one page here.
+		if !strings.HasSuffix(p, "/") && listed[p] {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
+}
+
+func fatalCrawlerError(err error) bool {
+	var e *crawler.Error
+	return errors.As(err, &e) && e.Fatal
+}
+
 func (p deepScraper) Enrich(ctx context.Context, c *http.Client, key func() (string, error), in providers.Input) (providers.Output, error) {
 	website := ls(in.Lead, "website")
 	if website == "" {
@@ -593,7 +629,7 @@ func (p deepScraper) Enrich(ctx context.Context, c *http.Client, key func() (str
 	if c == nil {
 		return fail(in, errNoWeb), nil
 	}
-	return deepMemory.remember(ctx, normalizeWebsiteURL(website), in, func() (providers.Output, error) {
+	return deepMemory.remember(ctx, normalizeWebsiteURL(website), in, func(ctx context.Context) (providers.Output, error) {
 		return p.enrich(ctx, c, key, in)
 	})
 }
@@ -621,15 +657,40 @@ func (p deepScraper) enrich(ctx context.Context, c *http.Client, _ func() (strin
 	st := providers.NewObj()
 	var all strings.Builder
 	fetched := 0
-	for _, path := range dsPages {
+	remote, err := crawler.Active(ctx)
+	if err != nil {
+		return fail(in, err.Error()), nil
+	}
+	paths := dsPages
+	if remote != nil {
+		if paths, err = remoteDeepPaths(ctx, remote, base); err != nil {
+			return fail(in, err.Error()), nil
+		}
+	}
+	var pageErr error
+	for _, path := range paths {
 		if fetched >= maxPages {
 			break
 		}
-		pctx, cancel := context.WithTimeout(ctx, timeout)
-		status, ctype, body, err := guardedGet(pctx, c, base+path, deepHeaders)
-		cancel()
+		var status int
+		var ctype, body string
+		if remote != nil {
+			var page crawler.Page
+			if page, err = remote.Page(ctx, base+path); err == nil {
+				status, ctype, body = 200, "text/html", page.HTML()
+			} else {
+				pageErr = err
+			}
+		} else {
+			pctx, cancel := context.WithTimeout(ctx, timeout)
+			status, ctype, body, err = guardedGet(pctx, c, base+path, deepHeaders)
+			cancel()
+		}
 		if cerr := ctx.Err(); cerr != nil {
 			return providers.Output{}, cerr
+		}
+		if fatalCrawlerError(err) {
+			break
 		}
 		if err != nil || status != 200 {
 			continue
@@ -815,6 +876,9 @@ func (p deepScraper) enrich(ctx context.Context, c *http.Client, _ func() (strin
 	}
 	if fields.Len() > 0 {
 		return result(in, fields, 0.70, ""), nil
+	}
+	if fetched == 0 && pageErr != nil {
+		return fail(in, pageErr.Error()), nil
 	}
 	return fail(in, "No data extracted from "+itoa(fetched)+" pages"), nil
 }
