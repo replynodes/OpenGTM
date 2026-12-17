@@ -58,8 +58,13 @@ type aiState struct {
 func (rs *runState) nativeColumn(ctx context.Context, lead map[string]any, col column, rowID, leadID int64) (status string, out pyOutput, err error) {
 	ctx, crawl := crawler.Track(crawler.WithCell(ctx, rs.crawlerCell(col, rowID, leadID)))
 	defer func() {
-		// An answer built on failed web calls is not one: show why they failed.
-		if cerr := crawl.Err(); cerr != nil && err == nil && status != "timeout" {
+		// A rejected key, no credits or an outage always shows. A page that could not be
+		// fetched only matters when the cell has no answer of its own.
+		cerr := crawl.Fatal()
+		if cerr == nil && (out.Value == nil || out.Value == "") {
+			cerr = crawl.Err()
+		}
+		if cerr != nil && err == nil && status != "timeout" {
 			status, out = "ok", pyOutput{Error: cerr.Error()}
 		}
 	}()

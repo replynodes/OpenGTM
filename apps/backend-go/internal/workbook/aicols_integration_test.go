@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +15,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/aicol"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler/crawlertest"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/llm"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/providers"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/workbook"
@@ -159,6 +163,49 @@ func TestNativeAgentPaidToolReservedAndSettledOnce(t *testing.T) {
 	}
 	if s := e.str(wsA, `SELECT total_cost_usd::text FROM cell_traces WHERE column_id='ag'`); s != `{"spent":0.05}` {
 		t.Fatalf("cost %s", s)
+	}
+}
+
+// A dead page does not throw away an answer another tool found; without an answer the
+// cell shows why the page failed, and an account failure shows either way.
+func TestNativeAgentCrawlerFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name, found, value, errPart string
+		status                      int
+	}{
+		{"page failure with answer", "ceo@acme0.example.com", "ceo@acme0.example.com", "", http.StatusNotFound},
+		{"page failure without answer", "", "", "could not be fetched (404)", http.StatusNotFound},
+		{"account failure with answer", "ceo@acme0.example.com", "", "credits exhausted", http.StatusPaymentRequired},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := setup(t, wsA)
+			gw := crawlertest.Install(t)
+			gw.Fail(tc.status)
+			e.seed(wsA, "wb-nacf", `[{"id":"ag","type":"agent","name":"Agent","target_field":"email","tools":["freetool"],"policy":{"max_steps":2}}]`, 1, 10)
+			d := nativeDeps(e, &fakeLLM{})
+			d.Runner = &fakeRunner{fn: func(ctx context.Context, _ string, _ providers.Input) (providers.Output, error) {
+				cs, err := crawler.Active(crawler.WithWorkspace(ctx, wsA))
+				if err != nil || cs == nil {
+					return providers.Output{}, fmt.Errorf("no crawler: %v", err)
+				}
+				if _, err := cs.Page(ctx, "https://example.com/gone"); err == nil {
+					return providers.Output{}, errors.New("page fetch unexpectedly worked")
+				}
+				if tc.found == "" {
+					return providers.Output{}, nil
+				}
+				return providers.Output{Confidence: 0.9, Extra: obj("email", tc.found)}, nil
+			}}
+			if _, err := workbook.Run(e.ctx, d, e.claim(wsA, payloadNoManifests(wsA, "wb-nacf", map[string]float64{"freetool": 0}, nil))); err != nil {
+				t.Fatal(err)
+			}
+			if v := overlay(e, "wb-nacf", "ag", "value"); v != tc.value {
+				t.Errorf("value %q", v)
+			}
+			if got := overlay(e, "wb-nacf", "ag", "error"); (tc.errPart == "") != (got == "") || !strings.Contains(got, tc.errPart) {
+				t.Errorf("error %q", got)
+			}
+		})
 	}
 }
 
