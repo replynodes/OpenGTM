@@ -79,6 +79,32 @@ var vendors = []Vendor{
 	{Name: "bettercontact_email", BYOK: true, Capabilities: []string{"email"}, PerPageSize: 25, Notes: "plan-dependent credits (unknown); asynchronous, polls up to 120 s"},
 	{Name: "bettercontact_phone", BYOK: true, Capabilities: []string{"phone"}, PerPageSize: 25, Notes: "plan-dependent credits (unknown); asynchronous, polls up to 120 s"},
 	{Name: "thecompaniesapi_company", BYOK: true, Capabilities: []string{"company_size", "description"}, PerPageSize: 25, Notes: "plan-dependent credits (unknown)"},
+	// ReplyNodes (internal/providers/replynodes). Cost is the per-call credit price of the ReplyNodes API
+	// (GET https://api.replynodes.com/v1/capabilities) at $0.002 per credit, the highest published rate
+	// (overage, https://replynodes.com/pricing/), so a budget never under-reserves. Failed calls are free on
+	// ReplyNodes. google_maps, instagram, tiktok and shopping have no published price and stay unpriced
+	// (refused by the single-cell price check).
+	{Name: "replynodes_brand", BaseCost: 0.01, BYOK: true, Capabilities: []string{"description", "logo_url"}, PerPageSize: 25, Notes: "5 credits"},
+	{Name: "replynodes_company", BaseCost: 0.002, BYOK: true, Capabilities: []string{"description", "company_size"}, PerPageSize: 25, Notes: "1 credit"},
+	{Name: "replynodes_hiring", BaseCost: 0.01, BYOK: true, Capabilities: []string{"open_roles"}, PerPageSize: 25, Notes: "5 credits"},
+	{Name: "replynodes_contacts", BaseCost: 0.018, BYOK: true, Capabilities: []string{"email", "phone"}, PerPageSize: 25, Notes: "3 to 9 credits (1 to 3 scraped pages); priced at the maximum"},
+	{Name: "replynodes_linkedin", BaseCost: 0.02, BYOK: true, Capabilities: []string{"linkedin_url"}, PerPageSize: 25, Notes: "10 credits"},
+	{Name: "replynodes_site_map", BaseCost: 0.01, BYOK: true, Capabilities: []string{"page_count"}, PerPageSize: 25, Notes: "5 credits"},
+	{Name: "replynodes_crawl", BaseCost: 0.03, BYOK: true, Capabilities: []string{"website_markdown"}, PerPageSize: 25, Notes: "15 credits"},
+	{Name: "replynodes_markdown", BaseCost: 0.006, BYOK: true, Capabilities: []string{"website_markdown"}, PerPageSize: 25, Notes: "3 credits"},
+	{Name: "replynodes_news", BaseCost: 0.02, BYOK: true, Capabilities: []string{"recent_news"}, PerPageSize: 25, Notes: "10 credits"},
+	{Name: "replynodes_web_search", BaseCost: 0.02, BYOK: true, Capabilities: []string{"web_results"}, PerPageSize: 25, Notes: "10 credits"},
+	{Name: "replynodes_styleguide", BaseCost: 0.016, BYOK: true, Capabilities: []string{"brand_styleguide"}, PerPageSize: 25, Notes: "8 credits"},
+	{Name: "replynodes_fonts", BaseCost: 0.01, BYOK: true, Capabilities: []string{"brand_fonts"}, PerPageSize: 25, Notes: "5 credits"},
+	{Name: "replynodes_logo", BaseCost: 0.01, BYOK: true, Capabilities: []string{"logo_url"}, PerPageSize: 25, Notes: "5 credits"},
+	{Name: "replynodes_domain", BaseCost: 0.004, BYOK: true, Capabilities: []string{"website", "domain"}, PerPageSize: 25, Notes: "2 credits"},
+	{Name: "replynodes_research", BaseCost: 0, BYOK: true, Capabilities: []string{"company_research"}, PerPageSize: 25, Notes: "0 credits (not metered)"},
+	{Name: "replynodes_intelligence", BaseCost: 0, BYOK: true, Capabilities: []string{"pricing_info", "product_info", "integrations_info"}, PerPageSize: 25, Notes: "0 credits (not metered); the key needs the monitors:read scope"},
+	{Name: "replynodes_app_store", BaseCost: 0.006, BYOK: true, Capabilities: []string{"ios_app_url"}, PerPageSize: 25, Notes: "3 credits"},
+	{Name: "replynodes_google_play", BaseCost: 0.006, BYOK: true, Capabilities: []string{"android_app_url"}, PerPageSize: 25, Notes: "3 credits"},
+	{Name: "replynodes_youtube", BaseCost: 0.006, BYOK: true, Capabilities: []string{"youtube_url"}, PerPageSize: 25, Notes: "3 credits"},
+	{Name: "replynodes_hackernews", BaseCost: 0.006, BYOK: true, Capabilities: []string{"hn_mentions"}, PerPageSize: 25, Notes: "3 credits"},
+	{Name: "replynodes_reddit", BaseCost: 0.004, BYOK: true, Capabilities: []string{"reddit_mentions"}, PerPageSize: 25, Notes: "2 credits"},
 }
 
 var vendorIndex = func() map[string]*Vendor {
