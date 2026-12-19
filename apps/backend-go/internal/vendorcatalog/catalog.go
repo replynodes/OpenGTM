@@ -84,7 +84,14 @@ var vendors = []Vendor{
 	// (overage, https://replynodes.com/pricing/), so a budget never under-reserves. Failed calls are free on
 	// ReplyNodes. google_maps, instagram, tiktok and shopping have no published price and stay unpriced
 	// (refused by the single-cell price check).
-	{Name: "replynodes_brand", BaseCost: 0.01, BYOK: true, Capabilities: []string{"description", "logo_url"}, PerPageSize: 25, Notes: "5 credits"},
+	//
+	// The five providers that call /v1/brand/* (brand, styleguide, fonts, logo, domain) are priced at a known
+	// 0: the production gateway meters only the providers in FETCHER_METERED_PROVIDERS (appstore, googleplay,
+	// youtube, fomo, web_search, webcontext, plus jobs and company) and "brand" is not one of them, so these
+	// calls are not charged and do not appear in /v1/usage. This is the gateway's configuration, not a price
+	// the capabilities document publishes (it still lists 5, 5, 8, 5 and 2 credits for these routes), so
+	// re-check it if the gateway starts metering brand.
+	{Name: "replynodes_brand", BaseCost: 0, BYOK: true, Capabilities: []string{"description", "logo_url"}, PerPageSize: 25, Notes: "0 credits in production (/v1/brand/* is not metered)"},
 	{Name: "replynodes_company", BaseCost: 0.002, BYOK: true, Capabilities: []string{"description", "company_size"}, PerPageSize: 25, Notes: "1 credit"},
 	{Name: "replynodes_hiring", BaseCost: 0.01, BYOK: true, Capabilities: []string{"open_roles"}, PerPageSize: 25, Notes: "5 credits"},
 	{Name: "replynodes_contacts", BaseCost: 0.018, BYOK: true, Capabilities: []string{"email", "phone"}, PerPageSize: 25, Notes: "3 to 9 credits (1 to 3 scraped pages); priced at the maximum"},
@@ -94,10 +101,10 @@ var vendors = []Vendor{
 	{Name: "replynodes_markdown", BaseCost: 0.006, BYOK: true, Capabilities: []string{"website_markdown"}, PerPageSize: 25, Notes: "3 credits"},
 	{Name: "replynodes_news", BaseCost: 0.02, BYOK: true, Capabilities: []string{"recent_news"}, PerPageSize: 25, Notes: "10 credits"},
 	{Name: "replynodes_web_search", BaseCost: 0.02, BYOK: true, Capabilities: []string{"web_results"}, PerPageSize: 25, Notes: "10 credits"},
-	{Name: "replynodes_styleguide", BaseCost: 0.016, BYOK: true, Capabilities: []string{"brand_styleguide"}, PerPageSize: 25, Notes: "8 credits"},
-	{Name: "replynodes_fonts", BaseCost: 0.01, BYOK: true, Capabilities: []string{"brand_fonts"}, PerPageSize: 25, Notes: "5 credits"},
-	{Name: "replynodes_logo", BaseCost: 0.01, BYOK: true, Capabilities: []string{"logo_url"}, PerPageSize: 25, Notes: "5 credits"},
-	{Name: "replynodes_domain", BaseCost: 0.004, BYOK: true, Capabilities: []string{"website", "domain"}, PerPageSize: 25, Notes: "2 credits"},
+	{Name: "replynodes_styleguide", BaseCost: 0, BYOK: true, Capabilities: []string{"brand_styleguide"}, PerPageSize: 25, Notes: "0 credits in production (/v1/brand/* is not metered)"},
+	{Name: "replynodes_fonts", BaseCost: 0, BYOK: true, Capabilities: []string{"brand_fonts"}, PerPageSize: 25, Notes: "0 credits in production (/v1/brand/* is not metered)"},
+	{Name: "replynodes_logo", BaseCost: 0, BYOK: true, Capabilities: []string{"logo_url"}, PerPageSize: 25, Notes: "0 credits in production (/v1/brand/* is not metered)"},
+	{Name: "replynodes_domain", BaseCost: 0, BYOK: true, Capabilities: []string{"website", "domain"}, PerPageSize: 25, Notes: "0 credits in production (/v1/brand/* is not metered)"},
 	{Name: "replynodes_research", BaseCost: 0, BYOK: true, Capabilities: []string{"company_research"}, PerPageSize: 25, Notes: "0 credits (not metered)"},
 	{Name: "replynodes_intelligence", BaseCost: 0, BYOK: true, Capabilities: []string{"pricing_info", "product_info", "integrations_info"}, PerPageSize: 25, Notes: "0 credits (not metered); the key needs the monitors:read scope"},
 	{Name: "replynodes_app_store", BaseCost: 0.006, BYOK: true, Capabilities: []string{"ios_app_url"}, PerPageSize: 25, Notes: "3 credits"},

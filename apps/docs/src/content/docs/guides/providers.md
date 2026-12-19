@@ -14,13 +14,16 @@ API key at the vendor's direct price. Keys go in **Settings → Enrichment** (da
 One `REPLYNODES_API_KEY` ([platform.replynodes.com](https://platform.replynodes.com)) unlocks the
 `replynodes_*` provider family. Each call spends ReplyNodes credits.
 Workbook budgets count each credit as $0.002, the highest published ReplyNodes rate.
+The brand routes (`replynodes_brand`, `replynodes_styleguide`, `replynodes_fonts`,
+`replynodes_logo`, `replynodes_domain`) are not metered by the ReplyNodes service today, so they
+count as $0 against a budget, even though the capabilities list still shows credit prices for them.
 Providers marked "no price yet" have no published price, so a single-cell run refuses them
 with `provider_price_unknown`.
 The key is sent only as an `Authorization: Bearer` header to `https://api.replynodes.com`.
 
 | Provider id | Fills | Credits per row |
 |---|---|---|
-| `replynodes_brand` | description, brand_name, logo_url, favicon_url, og_image_url, brand_colors, brand_fonts, social profile URLs | 5 |
+| `replynodes_brand` | description, brand_name, logo_url, favicon_url, og_image_url, brand_colors, brand_fonts, social profile URLs | 0 (not metered) |
 | `replynodes_company` | description, industry_tags, company_size, country, hq_region, funding_total_usd, funding_stage, funding_date | 1 |
 | `replynodes_hiring` | open_roles, linkedin_url, careers_url, hiring_summary, new_roles_30d, hiring_functions, hiring_locations | 5 |
 | `replynodes_contacts` | email, secondary_emails, phone, contact_page_url, social profile URLs | 3-9 |
@@ -30,10 +33,10 @@ The key is sent only as an `Authorization: Bearer` header to `https://api.replyn
 | `replynodes_markdown` | website_markdown, description, website_title | 3 |
 | `replynodes_news` | recent_news, news_count | 10 |
 | `replynodes_web_search` | web_results, web_result_count | 10 |
-| `replynodes_styleguide` | brand_styleguide, brand_colors, brand_fonts | 8 |
-| `replynodes_fonts` | brand_fonts | 5 |
-| `replynodes_logo` | logo_url | 5 |
-| `replynodes_domain` | website, domain | 2 |
+| `replynodes_styleguide` | brand_styleguide, brand_colors, brand_fonts | 0 (not metered) |
+| `replynodes_fonts` | brand_fonts | 0 (not metered) |
+| `replynodes_logo` | logo_url | 0 (not metered) |
+| `replynodes_domain` | website, domain | 0 (not metered) |
 | `replynodes_research` | description, company_research, website_markdown | 0 |
 | `replynodes_intelligence` | pricing_info, product_info, integrations_info, intelligence_coverage | 0 |
 | `replynodes_google_maps` | phone, address, google_rating, google_maps_url, place_id, maps_website | no price yet |

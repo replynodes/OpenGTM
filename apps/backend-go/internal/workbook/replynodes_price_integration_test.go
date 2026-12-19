@@ -12,19 +12,41 @@ import (
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/workbook"
 )
 
-const brandCol = `[{"id":"rn","type":"waterfall","name":"replynodes_test","target_field":"description","waterfall":["replynodes_brand"]}]`
+func rnColumn(provider string) string {
+	return `[{"id":"rn","type":"waterfall","name":"replynodes_test","target_field":"description","waterfall":["` + provider + `"]}]`
+}
 
-// A ReplyNodes provider must pass the price check, call the API once and record
-// its cost: through the single-cell run (the "run cell" button, no run plan) and
-// through a queued run whose costs come from the run planner.
+// A ReplyNodes provider must pass the price check and call the API once:
+// through the single-cell run (the "run cell" button, no run plan) and through a
+// queued run whose costs come from the run planner. A metered provider
+// (replynodes_company, 1 credit) reserves and settles its cost like any paid
+// provider. replynodes_brand is not metered in production (priced at a known
+// 0), so it must run and book nothing against the workbook budget.
 func TestReplyNodesCellRunsThroughPriceCheck(t *testing.T) {
-	for _, mode := range []string{"cell", "queued"} {
-		t.Run(mode, func(t *testing.T) {
+	for _, tc := range []struct {
+		provider  string
+		wantSpent float64
+		wantSpend string // spend attempts, comma-joined by status
+	}{
+		{"replynodes_company", 0.002, "settled"},
+		{"replynodes_brand", 0, ""},
+	} {
+		for _, mode := range []string{"cell", "queued"} {
+			t.Run(tc.provider+"/"+mode, func(t *testing.T) { testReplyNodesRun(t, tc.provider, mode, tc.wantSpent, tc.wantSpend) })
+		}
+	}
+}
+
+func testReplyNodesRun(t *testing.T, provider, mode string, wantSpent float64, wantSpend string) {
+	{
+		{
 			e := setup(t, wsA)
-			wb := "wb-rn-" + mode
-			ids := e.seed(wsA, wb, brandCol, 1, 10)
+			wb := "wb-rn-" + strings.ReplaceAll(provider, "_", "-") + "-" + mode
+			ids := e.seed(wsA, wb, rnColumn(provider), 1, 10)
 			vendor := newVendorTLS(t, func(string, map[string]any) string {
-				return `{"data":{"description":"Makes anvils","name":"Acme"}}`
+				// One body that both the brand route (a single record) and the company
+				// search route (a result list) can read; seed rows use acme0.example.com.
+				return `{"data":{"description":"Makes anvils","name":"Acme","results":[{"domain":"acme0.example.com","name":"Acme","description":"Makes anvils"}]}}`
 			})
 			deps := e.deps(newSim(t, nil), nil)
 			deps.Runner = providerrun.New(providerrun.Deps{Pool: e.pool, HTTP: vendor.client(),
@@ -37,11 +59,11 @@ func TestReplyNodesCellRunsThroughPriceCheck(t *testing.T) {
 				}
 			} else {
 				goBlock, err := runplan.GoBlockForColumns([]wbcrud.Column{wbcrud.MakeColumn("id", "rn", "type", "waterfall", "name", "replynodes_test",
-					"target_field", "description", "waterfall", []any{"replynodes_brand"})}, nil, nil, 4, runplan.Config{})
+					"target_field", "description", "waterfall", []any{provider})}, nil, nil, 4, runplan.Config{})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !strings.Contains(string(goBlock), "replynodes_brand") {
+				if !strings.Contains(string(goBlock), provider) {
 					t.Fatalf("go block %s", goBlock)
 				}
 				payload := `{"workspace_id":"` + wsA + `","workbook_id":"` + wb + `","retry_passes":0,"concurrency":1,"go":` + string(goBlock) + `}`
@@ -54,13 +76,12 @@ func TestReplyNodesCellRunsThroughPriceCheck(t *testing.T) {
 			if n := vendor.count("api.replynodes.com"); n != 1 {
 				t.Fatalf("ReplyNodes calls = %d, want 1", n)
 			}
-			// 5 credits at $0.002 each, reserved and settled like any paid provider.
-			if st := e.str(wsA, `SELECT string_agg(status, ',') FROM workbook_spend_attempts`); st != "settled" {
-				t.Fatalf("spend attempts %q, want settled", st)
+			if st := e.str(wsA, `SELECT coalesce(string_agg(status, ','), '') FROM workbook_spend_attempts`); st != wantSpend {
+				t.Fatalf("spend attempts %q, want %q", st, wantSpend)
 			}
-			if got := e.spentUSD(wsA, wb); got != 0.01 {
-				t.Fatalf("spent $%v, want $0.01", got)
+			if got := e.spentUSD(wsA, wb); got != wantSpent {
+				t.Fatalf("spent $%v, want $%v", got, wantSpent)
 			}
-		})
+		}
 	}
 }
