@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -150,7 +151,11 @@ func (d Deps) materializeCollection(ctx context.Context, ws, wbID, colID string,
 	}
 
 	chosen := collect.KnownSources(explicitSources(col.Get("channels")))
-	ctx = collect.WithSources(ctx, chosen, int(targetRows))
+	limit := 0 // the sources' own caps
+	if targetRows > 0 && targetRows <= math.MaxInt32 {
+		limit = int(targetRows)
+	}
+	ctx = collect.WithSources(ctx, chosen, limit)
 	var stages []collectledger.Stage
 	var jobID string
 	var err error
