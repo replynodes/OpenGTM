@@ -60,11 +60,12 @@ type SourceRun struct {
 	SourceCounters
 }
 
-// Runner runs collection jobs. All fields but Sleep and Now are required.
+// Runner runs collection jobs. All fields but Datasets, Sleep and Now are required.
 type Runner struct {
 	Web       Web
 	Discovery Discovery
 	Sources   Sources
+	Datasets  Datasets // nil: no company catalog and no launch list
 	Enrich    Enrichers
 	Knobs     Knobs
 	// NewLLM returns an LLM client for the job's workspace; it is called once for discovery and
@@ -91,6 +92,9 @@ type job struct {
 	store          Store
 	em             Emitter
 	healthDisabled map[string]bool
+	limit          int             // leads per list-based source, 0 for its own cap
+	sources        []string        // the sources chosen for this run; empty means all
+	crawl          *crawler.Report // the ReplyNodes crawler's failures during the run
 }
 
 func (j *job) sourceEnabled(ctx context.Context, id string) bool {
@@ -133,6 +137,9 @@ func (r *Runner) Process(ctx context.Context, jb Job) error {
 			"message", "Collection blocked before source execution; choose a specialized GTM workflow.")
 		return nil
 	}
+	// Tracked here, not only by the queue handler, so that a workbook source column reports the
+	// crawler's failures too.
+	ctx, j.crawl = crawler.Track(ctx)
 	err := j.run(ctx)
 	if ctx.Err() != nil { // worker cancel, lease loss, deadline or shutdown: the queue decides
 		return ctx.Err()
@@ -209,6 +216,7 @@ func (j *job) run(ctx context.Context) error {
 		return &ledgerError{err}
 	}
 	j.emit("job_started", "job_id", j.id, "query", j.query, "message", "🚀 Starting collection: '"+j.query+"'")
+	j.narrow(ctx)
 	j.llm = j.r.NewLLM()
 	j.healthDisabled = j.r.Sources.HealthDisabled(ctx)
 	on := func(id string) bool { return j.sourceEnabled(ctx, id) }
@@ -221,18 +229,25 @@ func (j *job) run(ctx context.Context) error {
 	}
 	directories := on("directories")
 	boards, reviews := on("job_boards"), on("ambitionbox")
-	tasks := []strategy{
-		{"maps", pick(IsLocationQuery(j.query) && on("google_maps"), j.searchMaps)},
-		{"web", pick(on("duckduckgo"), j.searchAndScrape)},
-		{"directories", pick(directories, j.searchDirectories)},
-		{"linkedin", pick(on("linkedin") && on("linkedin_companies"), j.searchLinkedin)},
-		{"job_boards", pick(boards, j.searchJobBoards)},
-		{"review_sites", pick(reviews, j.searchReviewSites)},
+	var tasks []strategy
+	if j.chosen(WebSearchSource) {
+		tasks = []strategy{
+			{"maps", pick(IsLocationQuery(j.query) && on("google_maps"), j.searchMaps)},
+			{"web", pick(on("duckduckgo"), j.searchAndScrape)},
+			{"directories", pick(directories, j.searchDirectories)},
+			{"linkedin", pick(on("linkedin") && on("linkedin_companies"), j.searchLinkedin)},
+			{"job_boards", pick(boards, j.searchJobBoards)},
+			{"review_sites", pick(reviews, j.searchReviewSites)},
+		}
+		if directories {
+			tasks = append(tasks, strategy{"registry_sources", func(ctx context.Context) []*Lead {
+				return j.searchRegistrySources(ctx, boards, reviews)
+			}})
+		}
 	}
-	if directories {
-		tasks = append(tasks, strategy{"registry_sources", func(ctx context.Context) []*Lead {
-			return j.searchRegistrySources(ctx, boards, reviews)
-		}})
+	tasks = append(tasks, j.datasetStrategies(ctx)...)
+	if len(tasks) == 0 {
+		return errNoChosenSource
 	}
 	j.progress("parallel", fmt.Sprintf("⚡ Running %d strategies in parallel...", len(tasks)))
 	stageIDs := make([]int64, len(tasks))
@@ -375,8 +390,11 @@ func (j *job) run(ctx context.Context) error {
 	if scored, err = j.postValidateStage(ctx, scored); err != nil {
 		return err
 	}
-	if err := j.decisionMakersStage(ctx, scored); err != nil {
-		return err
+	webSearch := j.chosen(WebSearchSource)
+	if webSearch {
+		if err := j.decisionMakersStage(ctx, scored); err != nil {
+			return err
+		}
 	}
 	if err := j.waterfallStage(ctx, scored); err != nil {
 		return err
@@ -384,11 +402,13 @@ func (j *job) run(ctx context.Context) error {
 	if err := j.personalEmailsStage(ctx, scored); err != nil {
 		return err
 	}
-	if err := j.crosslinkedStage(ctx, scored); err != nil {
-		return err
-	}
-	if err := j.hiringStage(ctx, scored); err != nil {
-		return err
+	if webSearch { // both look people and jobs up through search engines
+		if err := j.crosslinkedStage(ctx, scored); err != nil {
+			return err
+		}
+		if err := j.hiringStage(ctx, scored); err != nil {
+			return err
+		}
 	}
 	if err := j.smtpStage(ctx, scored); err != nil {
 		return err
@@ -397,7 +417,7 @@ func (j *job) run(ctx context.Context) error {
 		return err
 	}
 	for _, l := range scored {
-		l.Score = max(l.Score, leadscore.Score(l, nil))
+		l.Score = max(l.Score, leadscore.Score(l, nil), datasetScore(l)) // an email may have been found since
 		l.ScoreTier = leadscore.Tier(l.Score)
 	}
 	if j.r.Knobs.SourceReliability {
@@ -484,12 +504,13 @@ func (j *job) run(ctx context.Context) error {
 		return err
 	}
 	_ = j.store.RecordSourceRun(ctx, region, tally.runs()) // never fatal (legacy logged at debug)
-	// Failed searches and pages only thin the results; an account failure of the ReplyNodes crawler
-	// (key, credits, spend check, outage) must be said, not read as "nothing found".
-	if cerr := crawler.FatalIn(ctx); cerr != nil {
-		if count == 0 {
-			return cerr
-		}
+	// Failed searches and pages only thin the results, but they must be said, not read as "nothing
+	// found": an account failure of the ReplyNodes crawler (key, credits, spend check, outage), or
+	// no call that succeeded, fails a run without leads.
+	if cerr := j.crawl.Err(); cerr != nil && count == 0 {
+		return cerr
+	}
+	if cerr := j.crawl.Last(); cerr != nil {
 		j.progress("web", "⚠️ "+cerr.Error()+" (results are incomplete)")
 	}
 	if err := j.ledger.CompleteJob(ctx, j.id, count); err != nil {
@@ -568,9 +589,19 @@ func (j *job) scoreStage(ctx context.Context, unique []*Lead) ([]*Lead, error) {
 	}
 	j.progress("score", fmt.Sprintf("🤖 AI scoring %d leads...", len(unique)))
 	sc := j.r.NewLLM()
-	applied := AIScoreLeads(ctx, sc, unique)
+	// The scoring profile is fixed (HR and staffing firms in India), so it says nothing about a
+	// lead that a dataset already matched to the query: those get datasetScore instead.
+	var toScore []*Lead
+	for _, l := range unique {
+		if l.Score = datasetScore(l); l.Score > 0 {
+			l.ScoreTier = leadscore.Tier(l.Score)
+		} else {
+			toScore = append(toScore, l)
+		}
+	}
+	applied := AIScoreLeads(ctx, sc, toScore)
 	aiUsed := applied > 0
-	if !aiUsed && len(unique) > 0 {
+	if !aiUsed && len(toScore) > 0 {
 		j.progress("score", "⚠️ AI scoring unavailable; using transparent heuristic scoring")
 	}
 	var zero []*Lead
@@ -656,7 +687,16 @@ func (j *job) enrichStage(ctx context.Context, scored []*Lead) ([]*Lead, error) 
 			_ = j.sleep(ctx, 500*time.Millisecond)
 		}
 	}
-	EnrichFromWebsites(ctx, j.r.Web, scored, 5)
+	var listed, others []*Lead
+	for _, l := range scored {
+		if datasetScore(l) > 0 {
+			listed = append(listed, l)
+		} else {
+			others = append(others, l)
+		}
+	}
+	j.contactPages(ctx, listed)
+	EnrichFromWebsites(ctx, j.r.Web, others, 5)
 	if err := j.completeStage(ctx, id, StageResult{InputCount: len(scored), OutputCount: len(scored)}); err != nil {
 		return nil, err
 	}

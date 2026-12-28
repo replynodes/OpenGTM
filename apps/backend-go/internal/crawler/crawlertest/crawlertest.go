@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -28,6 +30,7 @@ type Fake struct {
 	links    []string
 	siteURLs []string
 	results  []map[string]string
+	bodies   map[string]string
 }
 
 // Install wires a router with the fake key and removes it after the test.
@@ -75,6 +78,16 @@ func (f *Fake) Result(title, url, snippet string) {
 	f.results = append(f.results, map[string]string{"title": title, "url": url, "snippet": snippet})
 }
 
+// Body sets the whole response body of path, for calls whose decoded query (keys sorted) starts with match.
+func (f *Fake) Body(path, match, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.bodies == nil {
+		f.bodies = map[string]string{}
+	}
+	f.bodies[path+" "+match] = body
+}
+
 // Calls lists the gateway requests as "path target-or-query".
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
@@ -108,7 +121,7 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q := r.URL.Query()
-	f.calls = append(f.calls, r.URL.Path+" "+q.Get("url")+q.Get("q"))
+	f.calls = append(f.calls, r.URL.Path+" "+q.Get("url")+q.Get("q")+q.Get("query"))
 	if r.Header.Get("Authorization") != "Bearer "+Key {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -117,6 +130,13 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(f.status)
 		_, _ = io.WriteString(w, `{"error":{"code":"fake"}}`)
 		return
+	}
+	raw, _ := url.QueryUnescape(r.URL.RawQuery)
+	for k, body := range f.bodies {
+		if path, match, _ := strings.Cut(k, " "); path == r.URL.Path && strings.HasPrefix(raw, match) {
+			_, _ = io.WriteString(w, body)
+			return
+		}
 	}
 	var data any
 	switch r.URL.Path {

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -45,6 +46,29 @@ func (l LiveWeb) Fetch(ctx context.Context, url string, tier int, timeout time.D
 	ctx = crawler.WithWorkspace(ctx, l.WS)
 	r := l.W.Fetch.Fetch(ctx, url, leadweb.FetchOptions{Tier: tier, Timeout: timeout})
 	return r.Text, r.OK()
+}
+
+// LiveDatasets is Datasets over the ReplyNodes API for one workspace.
+type LiveDatasets struct{ WS string }
+
+func (d LiveDatasets) Enabled(ctx context.Context) bool {
+	return crawler.Enabled(crawler.WithWorkspace(ctx, d.WS))
+}
+
+func (d LiveDatasets) Companies(ctx context.Context, q url.Values, cursor string) ([]crawler.Company, string, error) {
+	s, err := crawler.Active(crawler.WithWorkspace(ctx, d.WS))
+	if s == nil {
+		return nil, "", err
+	}
+	return s.Companies(ctx, q, cursor)
+}
+
+func (d LiveDatasets) ShowHN(ctx context.Context, page int) ([]crawler.Story, bool, error) {
+	s, err := crawler.Active(crawler.WithWorkspace(ctx, d.WS))
+	if s == nil {
+		return nil, false, err
+	}
+	return s.ShowHN(ctx, page)
 }
 
 // LiveDiscovery is Discovery over the browser service.

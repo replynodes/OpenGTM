@@ -18,22 +18,26 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Button as BudgetButton, Input as BudgetInput } from "@/design-system/primitives"
+import { Checkbox } from "@/components/ui/checkbox"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Radar, Play, DollarSign, RefreshCw, Network, Activity, Loader2 } from "lucide-react"
 import {
   addSourceColumn, runSourceColumn, fetchWorkbookCost, setWorkbookBudget,
   setRefreshPolicy, refreshWorkbook, fetchActivity, fetchEntities,
-  type ActivityItem, type CompanyEntity, type RefreshPolicy,
+  type ActivityItem, type ColumnConfig, type CompanyEntity, type RefreshPolicy,
 } from "@/lib/workbook-api"
 
 export function SourceEnginePanel({
-  workbookId, open, onOpenChange, onChanged, initialTab = "source",
+  workbookId, open, onOpenChange, onChanged, columns, refreshPolicy, initialTab = "source",
 }: {
   workbookId: string
   open: boolean
   onOpenChange: (v: boolean) => void
   onChanged?: () => void
+  columns: ColumnConfig[]
+  refreshPolicy?: RefreshPolicy | null
   initialTab?: "source" | "cost"
 }) {
   return (
@@ -55,7 +59,7 @@ export function SourceEnginePanel({
             <TabsTrigger value="activity" aria-label="Activity" title="Activity"><Activity aria-hidden="true" className="h-3.5 w-3.5" /></TabsTrigger>
           </TabsList>
 
-          <TabsContent value="source"><SourceTab workbookId={workbookId} onChanged={onChanged} /></TabsContent>
+          <TabsContent value="source"><SourceTab key={workbookId} workbookId={workbookId} columns={columns} refreshPolicy={refreshPolicy} onChanged={onChanged} /></TabsContent>
           <TabsContent value="cost"><CostTab key={workbookId} workbookId={workbookId} /></TabsContent>
           <TabsContent value="living"><LivingTab workbookId={workbookId} /></TabsContent>
           <TabsContent value="entities"><EntitiesTab workbookId={workbookId} open={open} /></TabsContent>
@@ -66,46 +70,118 @@ export function SourceEnginePanel({
   )
 }
 
-function SourceTab({ workbookId, onChanged }: { workbookId: string; onChanged?: () => void }) {
-  const [icp, setIcp] = useState("")
-  const [targetRows, setTargetRows] = useState(50)
+// Ids the backend knows as channels.explicit_sources (internal/collect/datasets.go).
+const SCAN_SOURCES = [
+  { id: "hackernews", label: "Hacker News launches", hint: "New products from the last few days" },
+  { id: "company_database", label: "ReplyNodes company database", hint: "Known companies that match your words" },
+  { id: "web_search", label: "Web search", hint: "Search engines and directories, 10 credits per search" },
+]
+
+// The most a scan can read: list pages, launch sites, then up to three contact pages per company.
+function maxCredits(sources: string[], companies: number) {
+  let credits = 0
+  if (sources.includes("hackernews")) credits += 6 + 25 * 3 + Math.min(companies, 25) * 6
+  if (sources.includes("company_database")) credits += 10 + Math.min(companies, 30) * 9
+  return credits
+}
+
+const sameSources = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))
+
+function SourceTab({ workbookId, columns, refreshPolicy, onChanged }: {
+  workbookId: string
+  columns: ColumnConfig[]
+  refreshPolicy?: RefreshPolicy | null
+  onChanged?: () => void
+}) {
+  // The last scan set up here, so that it can be repeated or changed.
+  const [last] = useState(() => columns.filter((c) => c.type === "source" && c.channels?.explicit_sources?.length).at(-1))
+  const [icp, setIcp] = useState(last?.icp?.description ?? "")
+  const [sources, setSources] = useState<string[]>(last?.channels?.explicit_sources ?? ["hackernews", "company_database"])
+  const [perScan, setPerScan] = useState(String(last?.target_rows ?? 10))
+  const current = refreshPolicy?.enabled ? refreshPolicy.interval ?? "off" : "off"
+  const [repeat, setRepeat] = useState<string>(current)
   const [busy, setBusy] = useState(false)
+  const id = useId()
+
+  const companies = Number(perScan)
+  const valid = Number.isInteger(companies) && companies >= 1 && companies <= 100
+  const web = sources.includes("web_search")
+  const credits = maxCredits(sources, valid ? companies : 0)
 
   async function run() {
-    if (!icp.trim()) { toast.error("Describe who to source"); return }
+    const description = icp.trim()
+    if (!description) { toast.error("Describe the companies to find"); return }
+    if (!sources.length) { toast.error("Choose at least one source"); return }
+    if (!valid) { toast.error("Enter 1 to 100 companies per scan"); return }
     setBusy(true)
     try {
-      const { column } = await addSourceColumn(workbookId, {
-        name: "Source", icp: { description: icp }, target_rows: targetRows,
-      })
+      // The same scan again reuses its column: every source column runs on each repeat.
+      const same = columns.find((c) => c.type === "source" && c.icp?.description === description &&
+        c.target_rows === companies && sameSources(c.channels?.explicit_sources ?? [], sources))
+      const column = same ?? (await addSourceColumn(workbookId, {
+        name: "Source", icp: { description }, channels: { explicit_sources: sources }, target_rows: companies,
+      })).column
       await runSourceColumn(workbookId, column.id)
-      toast.success("Sourcing started")
-      onChanged?.()
+      toast.success("Scan started")
+      if (repeat !== current) {
+        await setRefreshPolicy(workbookId, repeat === "off"
+          ? { ...refreshPolicy, enabled: false }
+          : { ...refreshPolicy, enabled: true, interval: repeat as RefreshPolicy["interval"] })
+      }
     } catch (e: any) {
-      toast.error(e.message || "Failed to start sourcing")
+      toast.error(e.message || "Failed to start the scan")
     } finally {
       setBusy(false)
+      onChanged?.()
     }
   }
 
   return (
-    <div className="space-y-3 py-3">
-      <label className="text-xs font-medium text-muted-foreground">Ideal customer (ICP)</label>
-      <Input
-        placeholder="IT staffing companies in Pune, 50–500 employees"
-        value={icp} onChange={(e) => setIcp(e.target.value)}
-      />
-      <div className="flex items-center gap-2">
-        <label className="text-xs text-muted-foreground">Max rows</label>
-        <Input type="number" className="w-24 h-8" value={targetRows}
-          onChange={(e) => setTargetRows(Number(e.target.value) || 0)} />
+    <div className="space-y-4 py-3">
+      <div className="space-y-1.5">
+        <label htmlFor={`${id}-icp`} className="text-xs font-medium text-muted-foreground">Find</label>
+        <Input id={`${id}-icp`} placeholder="New AI agent startups"
+          value={icp} onChange={(e) => setIcp(e.target.value)} />
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-xs font-medium text-muted-foreground">Where</legend>
+        {SCAN_SOURCES.map((s) => (
+          <div key={s.id} className="flex items-start gap-2.5">
+            <Checkbox id={`${id}-${s.id}`} className="mt-0.5" checked={sources.includes(s.id)}
+              aria-describedby={`${id}-${s.id}-hint`}
+              onCheckedChange={(on) => setSources((p) => on ? [...p, s.id] : p.filter((x) => x !== s.id))} />
+            <div className="min-w-0">
+              <label htmlFor={`${id}-${s.id}`} className="text-sm">{s.label}</label>
+              <p id={`${id}-${s.id}-hint`} className="text-xs text-muted-foreground">{s.hint}</p>
+            </div>
+          </div>
+        ))}
+      </fieldset>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <label htmlFor={`${id}-n`} className="text-xs font-medium text-muted-foreground">New companies per scan</label>
+          <Input id={`${id}-n`} type="number" min={1} max={100} value={perScan} aria-invalid={!valid}
+            onChange={(e) => setPerScan(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor={`${id}-repeat`} className="text-xs font-medium text-muted-foreground">Repeat</label>
+          <NativeSelect id={`${id}-repeat`} className="w-full" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+            <option value="off">Off</option>
+            {current === "hourly" && <option value="hourly">Hourly</option>}
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </NativeSelect>
+        </div>
       </div>
       <Button onClick={run} disabled={busy} className="w-full">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-        Source leads
+        Scan now
       </Button>
       <p className="text-xs text-muted-foreground">
-        Matches leads across sources and adds rows as they arrive.
+        {credits > 0 && `Up to about ${credits} ReplyNodes credits per scan. `}
+        {web && `Web search ${credits > 0 ? "adds to that" : "cost depends on the number of searches"}. `}
+        Scans only add rows. Nobody is contacted.
+        {repeat !== "off" && " Each repeat also refreshes outdated cells in this workbook."}
       </p>
     </div>
   )

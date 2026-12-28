@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collectledger"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/db/gen"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/entities"
@@ -30,7 +31,7 @@ var rowFields = []string{"company", "website", "email", "email_confidence", "pho
 
 // sourceStages are the collection stages reported as exhausted sources.
 var sourceStages = map[string]bool{"maps": true, "web": true, "directories": true, "linkedin": true,
-	"job_boards": true, "review_sites": true, "registry_sources": true}
+	"job_boards": true, "review_sites": true, "registry_sources": true, "company_database": true, "hacker_news": true}
 
 func txt(t pgtype.Text) any {
 	if !t.Valid {
@@ -119,6 +120,18 @@ func retryOptions(status string) []any {
 	return []any{}
 }
 
+// explicitSources reads channels.explicit_sources: the sources the user limited this column to.
+func explicitSources(channels any) []string {
+	ch, _ := plain(channels).(map[string]any)
+	var out []string
+	for _, n := range iterate(ch["explicit_sources"]) {
+		if s, ok := n.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // materializeCollection is the ICP path of _materialize_source_impl: run the collector,
 // then snapshot the job's leads into rows, deduplicated through the company entity graph.
 func (d Deps) materializeCollection(ctx context.Context, ws, wbID, colID string, col wbcrud.Column) (*wbcrud.Obj, error) {
@@ -136,6 +149,8 @@ func (d Deps) materializeCollection(ctx context.Context, ws, wbID, colID string,
 		return obj("error", "empty_icp", "found", 0, "added", 0), nil
 	}
 
+	chosen := collect.KnownSources(explicitSources(col.Get("channels")))
+	ctx = collect.WithSources(ctx, chosen, int(targetRows))
 	var stages []collectledger.Stage
 	var jobID string
 	var err error
@@ -203,7 +218,11 @@ func (d Deps) materializeCollection(ctx context.Context, ws, wbID, colID string,
 		}
 		pos := stats.MaxPos
 		for _, lead := range leads {
-			if targetRows > 0 && stats.N+int64(w.added) >= targetRows {
+			have := stats.N + int64(w.added)
+			if len(chosen) > 0 { // a repeated scan of chosen sources adds up to target_rows each time
+				have = int64(w.added)
+			}
+			if targetRows > 0 && have >= targetRows {
 				break
 			}
 			if strip(orStr(get(lead, "company"))) == "" {
