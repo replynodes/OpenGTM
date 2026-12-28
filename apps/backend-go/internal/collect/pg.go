@@ -278,5 +278,12 @@ func (s Submitter) Submit(ctx context.Context, ws, query string) (string, error)
 	if errors.Is(err, ErrCancelled) {
 		err = nil
 	}
+	if err != nil && !errors.Is(err, ErrNotPending) && ctx.Err() == nil {
+		// FailJob leaves a row with attempts left pending for the queue, but nothing retries an
+		// inline run: without this it would read as pending for ever.
+		if merr := (PgLedger{s.Pool, ws}).MarkFailed(ctx, id, err.Error()); merr != nil {
+			return id, errors.Join(err, merr)
+		}
+	}
 	return id, err
 }

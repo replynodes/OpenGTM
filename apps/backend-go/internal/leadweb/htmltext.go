@@ -210,6 +210,15 @@ func ScanSite(siteURL string, fetch func(pageURL string) (html string, ok bool))
 	return res
 }
 
+// MetaDescription is the page's meta description, "" without one.
+func MetaDescription(src string) string {
+	if d := firstMeta(parseHTML(src), "name", "description"); d != nil {
+		c, _ := attr(d, "content")
+		return c
+	}
+	return ""
+}
+
 // footerBlocks: <footer> elements, then elements whose id, then class, looks
 // like a footer / bottom bar (legacy order; duplicates by identity skipped).
 func footerBlocks(doc *html.Node) []*html.Node {

@@ -99,12 +99,20 @@ func AIExpandQuery(ctx context.Context, c LLM, query string) []string {
 		}
 		out := make([]string, 0, len(qs))
 		for _, q := range qs {
-			out = append(out, pyStr(q))
+			s := pyStr(q)
+			if exampleQueryRe.Match(s) {
+				// The model echoed the prompt's example instead of writing queries.
+				return ExpandQuery(query)
+			}
+			out = append(out, s)
 		}
 		return out
 	}
 	return []string{query}
 }
+
+// exampleQueryRe matches the placeholders of expandPrompt's JSON example.
+var exampleQueryRe = mustRx(`(?i)^\s*query\s*\d+\s*$`)
 
 // ── ai_extract_company ─────────────────────────────────────────────────────
 

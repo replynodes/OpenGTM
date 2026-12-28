@@ -5,12 +5,14 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/collect/scrapers"
+	"github.com/debpalash/OpenGTM/apps/backend-go/internal/crawler"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadprogress"
 	"github.com/debpalash/OpenGTM/apps/backend-go/internal/leadweb"
 )
@@ -37,6 +39,14 @@ type Sources interface {
 	// HealthDisabled is source_health.health_disabled_names (empty unless SOURCE_HEALTH_ENFORCE;
 	// fail-open).
 	HealthDisabled(ctx context.Context) map[string]bool
+}
+
+// Datasets are the lead sources that need no web search (production: ReplyNodes).
+type Datasets interface {
+	// Enabled is false when the workspace does not use ReplyNodes.
+	Enabled(ctx context.Context) bool
+	Companies(ctx context.Context, q url.Values, cursor string) (page []crawler.Company, next string, err error)
+	ShowHN(ctx context.Context, page int) (stories []crawler.Story, more bool, err error)
 }
 
 // ProviderResult is the output of one enrichment provider call (provider-call RPC "output").

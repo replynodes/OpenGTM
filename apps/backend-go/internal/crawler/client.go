@@ -123,6 +123,83 @@ func (s *Session) Search(ctx context.Context, query string, n int) ([]Result, er
 	return out, nil
 }
 
+// Company is one record of the ReplyNodes company catalog.
+type Company struct {
+	Name         string   `json:"name"`
+	Domain       string   `json:"domain"`
+	Description  string   `json:"description"`
+	Industries   []string `json:"industries"`
+	Headquarters struct {
+		CountryCode string `json:"country_code"`
+		Region      string `json:"region"`
+	} `json:"headquarters"`
+	Employees *struct {
+		Min int  `json:"min"`
+		Max *int `json:"max"`
+	} `json:"employees"`
+	Funding *struct {
+		LatestRound *struct {
+			Type string `json:"type"`
+		} `json:"latest_round"`
+	} `json:"funding"`
+	Sources []string `json:"sources"`
+}
+
+// withMeta asks get to decode the envelope's meta member too.
+type withMeta struct{ data, meta any }
+
+// Companies is one page (10) of the company catalog (1 credit; an empty page is free). next is
+// the cursor of the following page, "" on the last one.
+func (s *Session) Companies(ctx context.Context, q url.Values, cursor string) (page []Company, next string, err error) {
+	p := url.Values{}
+	for k, v := range q {
+		p[k] = v
+	}
+	if cursor != "" {
+		p.Set("cursor", cursor)
+	}
+	var data struct {
+		Results []Company `json:"results"`
+	}
+	var meta struct {
+		NextCursor string `json:"next_cursor"`
+	}
+	if err := s.get(ctx, "replynodes_company", "/v1/company/search", p, &withMeta{&data, &meta}); err != nil {
+		return nil, "", err
+	}
+	return data.Results, meta.NextCursor, nil
+}
+
+// Story is one Hacker News launch, in Hacker News' own item format.
+type Story struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	URL   string `json:"url"`
+	Text  string `json:"text"`
+	Time  int64  `json:"time"` // Unix seconds
+}
+
+// ShowHN is one page (up to 100, from page 1) of Hacker News' current "Show HN" list, which
+// reaches back a few days (3 credits), and whether there is another page.
+func (s *Session) ShowHN(ctx context.Context, page int) (stories []Story, more bool, err error) {
+	var data struct {
+		Stories    *[]Story `json:"stories"`
+		Pagination struct {
+			HasMore bool `json:"has_more"`
+		} `json:"pagination"`
+	}
+	q := url.Values{"limit": {"100"}, "page": {strconv.Itoa(page)}}
+	if err := s.get(ctx, "replynodes_hackernews", "/v1/hackernews/stories_show", q, &data); err != nil {
+		return nil, false, err
+	}
+	if data.Stories == nil { // another shape must not pass for "no launches"
+		err := &Error{Msg: "returned an unknown Hacker News list", Fatal: true}
+		record(ctx, err)
+		return nil, false, err
+	}
+	return *data.Stories, data.Pagination.HasMore, nil
+}
+
 // get makes one priced call and decodes the envelope's data member into out.
 func (s *Session) get(ctx context.Context, provider, path string, q url.Values, out any) (err error) {
 	defer func() {
@@ -177,7 +254,11 @@ func (s *Session) get(ctx context.Context, provider, path string, q url.Values, 
 	}
 	env := struct {
 		Data any `json:"data"`
+		Meta any `json:"meta"`
 	}{Data: out}
+	if m, ok := out.(*withMeta); ok {
+		env.Data, env.Meta = m.data, m.meta
+	}
 	if json.Unmarshal(body, &env) != nil {
 		return &Error{Msg: "returned invalid JSON", Fatal: true}
 	}

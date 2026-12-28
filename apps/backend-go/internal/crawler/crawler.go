@@ -168,6 +168,17 @@ func (r *Report) Err() error {
 	return nil
 }
 
+// Last is a failure of any kind, account-level first, even when other calls
+// succeeded; nil when every call did. Use it to say that results are incomplete.
+func (r *Report) Last() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fatal != nil {
+		return r.fatal
+	}
+	return r.last
+}
+
 // Fatal is the account-level or service failure, nil without one.
 func (r *Report) Fatal() error {
 	r.mu.Lock()

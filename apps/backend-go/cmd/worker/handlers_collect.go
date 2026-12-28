@@ -113,7 +113,7 @@ func liveCollectDeps(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, ge
 		Pool: pool,
 		For: func(ws string) *collect.Runner {
 			return &collect.Runner{Web: collect.LiveWeb{W: web, WS: ws}, Discovery: discovery,
-				Sources: sources, Enrich: enrich, Knobs: knobs,
+				Sources: sources, Datasets: collect.LiveDatasets{WS: ws}, Enrich: enrich, Knobs: knobs,
 				NewLLM: func() collect.LLM {
 					return llm.New(llm.Options{Settings: app, HTTP: httpc, Usage: &llm.PgUsage{Pool: pool}, WorkspaceID: ws,
 						Config: llmCfg, Registry: reg, Log: log})

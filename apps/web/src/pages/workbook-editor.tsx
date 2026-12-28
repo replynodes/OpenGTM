@@ -1822,6 +1822,8 @@ function WorkbookEditor({ id, availableProviders = [], views = [], aiPresets = [
           </Button>
           {SourceEnginePanel && <SourceEnginePanel
             workbookId={id!}
+            columns={columns}
+            refreshPolicy={workbook?.refresh_policy}
             initialTab={sourcePanelTab}
             open={showSourcePanel}
             onOpenChange={setShowSourcePanel}
